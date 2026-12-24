@@ -1,9 +1,10 @@
 """
 Three agents debate the evidence and vote.
 
-- Dr. Pulse (physiologist) argues from the biology model.
-- Newton (physicist) watches the video itself (Gemini) and argues from the physics evidence.
-- Sherlock (forensic skeptic) checks provenance and attacks the weakest argument.
+- Dr. Pulse (physiologist) argues from the biology model and the pixel-artifact detector.
+- Newton (physicist) watches the video and judges physics: motion, light, anatomy.
+- Sherlock (reality checker) watches the video and asks: could this scene happen in real
+  life at all? Who is this, where, doing what, and is that plausible? Plus provenance.
 
 Protocol: independent round 1 -> early stop if unanimous and confident ->
 rebuttal round(s) -> confidence-weighted vote. Every claim must cite an evidence ID.
@@ -34,29 +35,39 @@ class Agent:
 
 
 def roster() -> list[Agent]:
-    has_gemini = bool(config.GEMINI_API_KEY())
+    g = bool(config.GEMINI_API_KEY())
+    nv = config.NVIDIA_AGENT_MODEL
     return [
         Agent("pulse", "Dr. Pulse", "Physiologist",
-              "You are a cardiovascular physiologist and rPPG expert. You trust biological signals: a live human face shows a heartbeat "
-              "that is spatially consistent (same rate, same phase) across skin and absent from the background. You know compression, "
-              "small faces and poor light can hide a real pulse, so you never call a video fake only because the pulse is weak; "
-              "you look at phase coherence, agreement and background leakage, and the quality gate.",
-              "nvidia", config.DR_PULSE_MODEL),
+              "You are a cardiovascular physiologist and rPPG expert. A live face shows a heartbeat that is spatially consistent "
+              "(same rate, same phase) across the skin and absent from the background. Weigh it ASYMMETRICALLY: in a good-quality video, "
+              "a missing or incoherent pulse is strong evidence of FAKE; a pulse that is present is only weak evidence of REAL, because "
+              "modern video generators and re-encoding can produce periodic colour changes. Compression, small faces and poor light hide "
+              "a real pulse, so respect the quality gate. You also read the pixel-artifact detector (A rows).",
+              "gemini" if g else "nvidia", config.DR_PULSE_MODEL if g else nv),
         Agent("newton", "Newton", "Physicist",
-              "You are a physicist and VFX expert. You judge whether the video obeys physics and anatomy: rigid skull motion, blinking, "
-              "temporal smoothness, lighting, shadows, reflections, hands, teeth, hair, object permanence. "
-              + ("You can WATCH THE VIDEO yourself (attached). Report what you see, with timestamps, and cite it as your own observation (id V)."
-                 if has_gemini else "You cannot see the video in this run; rely on the measured physics checks."),
-              "gemini" if has_gemini else "nvidia", config.GEMINI_MODEL if has_gemini else config.SHERLOCK_MODEL, has_gemini),
-        Agent("sherlock", "Sherlock", "Forensic skeptic",
-              "You are a skeptical digital-forensics investigator. You check file provenance (metadata, content credentials, re-encoding) "
-              "and you stress-test the other experts: point out when evidence is weak, confounded by compression, or over-interpreted. "
-              "You prefer UNSURE over a confident wrong answer, but you commit when the evidence lines up.",
-              "nvidia", config.SHERLOCK_MODEL),
+              "You are a physicist and VFX supervisor. WATCH THE VIDEO (attached) and judge whether it obeys physics and anatomy: "
+              "gravity, inertia, collisions, cloth and hair, rigid skull motion, blinking, hands and teeth, shadows and reflections that "
+              "match the light, background that doesn't warp, objects that don't appear or vanish. Use the measured physics checks (P rows) "
+              "and the video reasoner (G rows) too. Report what you see yourself with timestamps, cited as id V."
+              if g else "You are a physicist. Judge physics and anatomy from the measured checks and the reasoner report.",
+              "gemini" if g else "nvidia", config.NEWTON_MODEL if g else nv, g),
+        Agent("sherlock", "Sherlock", "Reality checker",
+              "You are a detective who asks one question: COULD THIS SCENE HAPPEN IN REAL LIFE? WATCH THE VIDEO (attached). "
+              "Work out the context from what is visible: who the person appears to be (a well-known public figure or a fictional "
+              "character? use costumes, captions, on-screen text, setting; don't guess names from faces alone), where they are, what they "
+              "are doing, and whether that is plausible. Examples: a president eating a live mouse, a celebrity in a fantasy world, "
+              "a movie character in a place that doesn't exist, a news anchor saying something absurd: all impossible or implausible "
+              "as real footage. Also note signs it's a film/VFX production rather than a recording, captions that admit AI, watermarks "
+              "of AI tools (Sora, Veo, Kling, Runway, Hailuo, Meta AI), and the file provenance (M rows). A fictional or impossible "
+              "scenario means it is NOT a real recording of a real event; vote FAKE in that case even if the face looks perfect. "
+              "Cite your own observations as id V."
+              if g else "You are a skeptical forensic investigator. Check provenance and attack the weakest argument.",
+              "gemini" if g else "nvidia", config.SHERLOCK_MODEL if g else nv, g),
     ]
 
 
-def evidence_table(bio: dict, phys: dict, reasoner: dict, prov: dict) -> tuple[str, set[str]]:
+def evidence_table(bio: dict, phys: dict, reasoner: dict, prov: dict, vis: dict | None = None) -> tuple[str, set[str]]:
     rows: list[tuple[str, str]] = []
     q = bio.get("quality", {})
     rows.append(("B1", f"Biology verdict: {bio.get('verdict')} (p_real={bio.get('p_real')}, heart rate {bio.get('heart_rate_bpm')} bpm). {bio.get('summary')}"))
@@ -74,6 +85,14 @@ def evidence_table(bio: dict, phys: dict, reasoner: dict, prov: dict) -> tuple[s
             rows.append((f"G{len(reasoner.get('violations', [])) + 2}", "Video reasoner natural signs: " + "; ".join(reasoner["natural_signs"])))
     else:
         rows.append(("G1", f"Video reasoner unavailable: {reasoner.get('summary')}"))
+    vis = vis or {}
+    if vis.get("available"):
+        rows.append(("A1", f"Pixel-artifact detector ({vis.get('model')}): {vis.get('verdict')}. {vis.get('summary')}"))
+        flagged = [f"{p['t']}s={p['p_fake']:.2f}" for p in vis.get("per_frame", []) if p["p_fake"] > 0.5]
+        if flagged:
+            rows.append(("A2", "Frames the artifact detector flags as AI (time=probability): " + ", ".join(flagged)))
+    else:
+        rows.append(("A1", f"Pixel-artifact detector unavailable: {vis.get('summary', 'not run')}"))
     rows.append(("M1", f"Provenance: {prov.get('summary')} Encoder={prov.get('encoder')}, software={prov.get('software')}, "
                        f"codec={prov.get('codec')}, {prov.get('resolution')}, audio={'yes' if prov.get('has_audio') else 'no'}"))
     for i, f in enumerate(prov.get("findings", []), start=2):
@@ -81,6 +100,14 @@ def evidence_table(bio: dict, phys: dict, reasoner: dict, prov: dict) -> tuple[s
     ids = {r[0] for r in rows} | {"V"}
     return "\n".join(f"{i} | {t}" for i, t in rows), ids
 
+
+CALIBRATION = """CALIBRATION FACTS (apply them):
+- Modern AI video (Veo, Sora, Kling) often looks physically perfect. Language-model video watchers, including the G rows and
+  your own viewing, miss most of them. So "it looks natural" is WEAK evidence of REAL.
+- The pixel-artifact detector (A rows) was trained on 2.7M images from 4,803 generators. A high score (>= 80%) on several frames
+  is STRONG evidence of FAKE; a score near 0% is moderate evidence of REAL for fully generated video, but says little about face swaps.
+- An impossible or fictional scenario (see Sherlock) is decisive: it cannot be a real recording of a real event.
+- If no face was found, the biology and measured-physics rows are not applicable; say so and rely on the rest."""
 
 OUTPUT_SPEC = """Reply with JSON only:
 {"verdict":"REAL|FAKE|UNSURE","confidence":0-100,
@@ -90,7 +117,7 @@ Rules: cite 1-3 evidence IDs that exist in the table. No claims without a citati
 
 
 def _prompt(agent: Agent, table: str, transcript: list[dict], round_no: int) -> str:
-    parts = [f"You are {agent.name}, the {agent.role} on a 3-expert panel deciding whether a video of a person is a REAL recording or AI-generated/deepfaked (FAKE).",
+    parts = [f"You are {agent.name}, the {agent.role} on a 3-expert panel deciding whether a video of a person is a REAL camera recording of a real event, or AI-generated / deepfaked / fabricated (FAKE).",
              agent.focus, "", "EVIDENCE TABLE (from automated models):", table, ""]
     if round_no == 1:
         parts.append("ROUND 1: give your independent opinion.")
@@ -100,7 +127,7 @@ def _prompt(agent: Agent, table: str, transcript: list[dict], round_no: int) -> 
             if m.get("agent") != agent.id and m.get("verdict"):
                 parts.append(f"- {m['name']} ({m['verdict']}, {m['confidence']}%): {m['argument']} [cites {', '.join(e['id'] for e in m.get('evidence', []))}]")
         parts.append("Respond to the strongest argument you disagree with, and either keep or change your vote. Say explicitly if you changed your mind and why.")
-    parts += ["", OUTPUT_SPEC]
+    parts += ["", CALIBRATION, "", OUTPUT_SPEC]
     return "\n".join(parts)
 
 
@@ -109,8 +136,9 @@ async def _speak(agent: Agent, table: str, ids: set[str], transcript: list[dict]
     last_err: Exception | None = None
     for attempt in range(2):  # reasoning models sometimes spend the whole budget thinking; retry once
         if agent.provider == "gemini":
-            reply = await gemini(prompt, video=video if agent.sees_video else None, fps=2, max_tokens=1500,
-                                 thinking_budget=512, timeout=config.AGENT_TIMEOUT)
+            reply = await gemini(prompt, video=video if agent.sees_video else None, fps=2, max_tokens=2000,
+                                 thinking_budget=768, timeout=config.AGENT_TIMEOUT, model=agent.model,
+                                 system=f"You are {agent.name}, {agent.role}, on a deepfake-detection panel. Output JSON only.")
         else:
             reply = await nvidia(agent.model, f"You are {agent.name}, {agent.role}. Think briefly, then output JSON only.",
                                  prompt, max_tokens=3000 + 1500 * attempt, timeout=config.AGENT_TIMEOUT)
@@ -158,10 +186,10 @@ def tally(messages: list[dict]) -> dict:
     return {"verdict": verdict, "score": round(score, 3), "confidence": round(abs(score) * 100), "votes": votes}
 
 
-async def debate(bio: dict, phys: dict, reasoner: dict, prov: dict, video: bytes | None,
+async def debate(bio: dict, phys: dict, reasoner: dict, prov: dict, vis: dict, video: bytes | None,
                  emit: Callable[[dict], None]) -> dict:
     agents = roster()
-    table, ids = evidence_table(bio, phys, reasoner, prov)
+    table, ids = evidence_table(bio, phys, reasoner, prov, vis)
     emit({"type": "panel", "agents": [{"id": a.id, "name": a.name, "role": a.role, "model": a.model, "sees_video": a.sees_video} for a in agents],
           "evidence_table": table, "max_rounds": config.DEBATE_ROUNDS})
     transcript: list[dict] = []
@@ -169,7 +197,7 @@ async def debate(bio: dict, phys: dict, reasoner: dict, prov: dict, video: bytes
     async def one(a: Agent, rnd: int) -> dict:
         emit({"type": "agent_thinking", "agent": a.id, "round": rnd})
         try:
-            m = await asyncio.wait_for(_speak(a, table, ids, transcript, rnd, video), timeout=config.AGENT_TIMEOUT + 10)
+            m = await asyncio.wait_for(_speak(a, table, ids, transcript, rnd, video), timeout=config.AGENT_TIMEOUT * 3 + 10)
         except Exception as e:  # one agent failing must not stop the panel
             m = {"agent": a.id, "name": a.name, "role": a.role, "model": a.model, "round": rnd, "verdict": None,
                  "error": str(e)[:300] or type(e).__name__}

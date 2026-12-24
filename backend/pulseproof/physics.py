@@ -141,6 +141,6 @@ def analyse(tr: Track) -> dict:
         "checks": checks,
         "suspicious": len(sus),
         "usable": len(usable),
-        "summary": (f"{len(sus)} of {len(usable)} measurable checks look physically wrong: " + ", ".join(c["label"].lower() for c in sus) + "."
+        "summary": "No face found, so nothing to measure." if not usable else (f"{len(sus)} of {len(usable)} measurable checks look physically wrong: " + ", ".join(c["label"].lower() for c in sus) + "."
                     if sus else f"All {len(usable)} measurable checks look physically normal."),
     }

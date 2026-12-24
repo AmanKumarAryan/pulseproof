@@ -44,9 +44,13 @@ def parse_json(text: str) -> dict:
     raise LLMError("unterminated JSON in reply")
 
 
+RETRYABLE = {429, 500, 503, 504}
+
+
 async def gemini(prompt: str, *, video: bytes | None = None, images: list[bytes] | None = None, json_mode: bool = True,
                  max_tokens: int = 2048, thinking_budget: int = 1024, fps: float | None = None,
-                 timeout: float | None = None) -> Reply:
+                 timeout: float | None = None, model: str | None = None, system: str | None = None) -> Reply:
+    """Call Gemini. On overload/quota errors, falls back through GEMINI_FALLBACKS."""
     key = config.GEMINI_API_KEY()
     if not key:
         raise LLMError("GEMINI_API_KEY is not set")
@@ -63,21 +67,35 @@ async def gemini(prompt: str, *, video: bytes | None = None, images: list[bytes]
                  "thinkingConfig": {"thinkingBudget": thinking_budget, "includeThoughts": True}}
     if json_mode:
         gen["responseMimeType"] = "application/json"
-    body = {"contents": [{"role": "user", "parts": parts}], "generationConfig": gen}
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{config.GEMINI_MODEL}:generateContent"
-    t0 = time.monotonic()
+    body: dict = {"contents": [{"role": "user", "parts": parts}], "generationConfig": gen}
+    if system:
+        body["systemInstruction"] = {"parts": [{"text": system}]}
+    chain = [model or config.GEMINI_MODEL] + [m for m in config.GEMINI_FALLBACKS if m != (model or config.GEMINI_MODEL)]
+    errors = []
     async with httpx.AsyncClient(timeout=timeout or config.AGENT_TIMEOUT) as c:
-        r = await c.post(url, json=body, headers={"x-goog-api-key": key})
-    if r.status_code != 200:
-        raise LLMError(f"Gemini HTTP {r.status_code}: {r.text[:300]}")
-    data = r.json()
-    try:
-        cparts = data["candidates"][0]["content"]["parts"]
-    except (KeyError, IndexError):
-        raise LLMError(f"Gemini returned no content: {json.dumps(data)[:300]}")
-    text = "".join(p.get("text", "") for p in cparts if not p.get("thought"))
-    thinking = "".join(p.get("text", "") for p in cparts if p.get("thought"))
-    return Reply(text, thinking, config.GEMINI_MODEL, int((time.monotonic() - t0) * 1000))
+        for m in chain:
+            t0 = time.monotonic()
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent"
+            try:
+                r = await c.post(url, json=body, headers={"x-goog-api-key": key})
+            except httpx.TimeoutException:
+                errors.append(f"{m}: timeout")
+                continue
+            if r.status_code in RETRYABLE:
+                errors.append(f"{m}: HTTP {r.status_code}")
+                continue
+            if r.status_code != 200:
+                raise LLMError(f"Gemini {m} HTTP {r.status_code}: {r.text[:300]}")
+            data = r.json()
+            try:
+                cparts = data["candidates"][0]["content"]["parts"]
+            except (KeyError, IndexError):
+                reason = (data.get("candidates") or [{}])[0].get("finishReason") or data.get("promptFeedback")
+                raise LLMError(f"Gemini {m} returned no content ({reason})")
+            text = "".join(p.get("text", "") for p in cparts if not p.get("thought"))
+            thinking = "".join(p.get("text", "") for p in cparts if p.get("thought"))
+            return Reply(text, thinking, m, int((time.monotonic() - t0) * 1000))
+    raise LLMError("All Gemini models busy or out of quota: " + "; ".join(errors))
 
 
 async def nvidia(model: str, system: str, prompt: str, *, max_tokens: int = 1500, timeout: float | None = None) -> Reply:

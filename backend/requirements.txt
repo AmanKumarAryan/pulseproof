@@ -9,3 +9,5 @@ httpx
 python-dotenv
 scikit-learn
 pytest
+onnxruntime
+pillow

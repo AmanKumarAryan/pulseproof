@@ -7,3 +7,4 @@ __pycache__/
 cache/
 uploads/
 logs/
+backend/models/community_forensics_vit.onnx

@@ -13,6 +13,7 @@ const STAGES: [string, string][] = [
   ["biology", "Biology model (face tracking + pulse)"],
   ["physics", "Measured physics checks"],
   ["reasoner", "Video physics reasoner"],
+  ["visual", "Pixel-artifact detector"],
   ["debate", "Agent debate"],
   ["verdict", "Vote"],
 ];
@@ -61,7 +62,7 @@ async function upload(file: File) {
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail ?? `HTTP ${r.status}`);
     const { job_id } = await r.json();
     setStage("upload", "ok");
-    ["provenance", "biology", "physics", "reasoner"].forEach((s) => setStage(s, "run"));
+    ["provenance", "biology", "physics", "reasoner", "visual"].forEach((s) => setStage(s, "run"));
     listen(job_id);
   } catch (e) {
     setStage("upload", "err");
@@ -99,7 +100,7 @@ function handle(ev: Ev) {
   switch (ev.type) {
     case "report":
       setStage(ev.kind, "ok", ev.ms);
-      ({ biology: renderBiology, physics: renderPhysics, reasoner: renderReasoner, provenance: renderProvenance } as Record<string, (d: any) => void>)[ev.kind]?.(ev.data);
+      ({ biology: renderBiology, physics: renderPhysics, reasoner: renderReasoner, provenance: renderProvenance, visual: renderVisual } as Record<string, (d: any) => void>)[ev.kind]?.(ev.data);
       break;
     case "stage":
       if (ev.stage === "debate") setStage("debate", "run");
@@ -209,6 +210,21 @@ function renderReasoner(d: any) {
     ${d.thinking ? `<details><summary>Model's reasoning</summary><div class="thinking">${esc(d.thinking)}</div></details>` : ""}`);
 }
 
+function renderVisual(d: any) {
+  if (!d.available) {
+    card("visual", "🧪 Pixel-artifact detector", "OFFLINE", "na", d.model, `<div class="muted">${esc(d.summary)}</div>`);
+    return;
+  }
+  const map: Record<string, [string, string]> = { likely_real: ["NO ARTIFACTS", "real"], likely_ai: ["AI ARTIFACTS", "fake"], unclear: ["UNCLEAR", "unsure"] };
+  const [pill, cls] = map[d.verdict] ?? ["?", "na"];
+  const frames = (d.per_frame ?? []) as any[];
+  const bars = frames.map((f) => `<span class="ts fbar" data-t="${f.t}" title="${f.t}s: ${Math.round(f.p_fake * 100)}% AI"><i style="height:${Math.max(4, f.p_fake * 100)}%;background:${f.p_fake > 0.5 ? "var(--fake)" : "var(--real)"}"></i></span>`).join("");
+  card("visual", "🧪 Pixel-artifact detector", pill, cls, d.model, `
+    <div><span class="bignum">${Math.round((d.p_fake ?? 0) * 100)}%</span><span class="muted"> AI score · ${esc(d.frames_flagged)} frames flagged</span></div>
+    <div class="fbars">${bars}</div><div class="small">AI probability per sampled frame (click to jump)</div>
+    <div class="small">${esc(d.summary)}</div>`);
+}
+
 function renderProvenance(d: any) {
   card("provenance", "🗂 Provenance", d.ai_marker ? "AI MARKER" : "NO MARKER", d.ai_marker ? "fake" : "na", d.model, `
     <div>${esc(d.summary)}</div>
@@ -278,7 +294,7 @@ function reset() {
   renderStages();
   setVerdict("pending", "Analysing…", "Models are running");
   $("votes").innerHTML = "";
-  ["biology", "physics", "reasoner", "provenance"].forEach((id) => { $(`card-${id}`).querySelector(".body")!.innerHTML = `<span class="muted">Waiting…</span>`; });
+  ["biology", "physics", "reasoner", "visual", "provenance"].forEach((id) => { $(`card-${id}`).querySelector(".body")!.innerHTML = `<span class="muted">Waiting…</span>`; });
   $("panel").innerHTML = "";
   $("chat").innerHTML = `<p class="muted">The panel starts once all model reports are in.</p>`;
   $("evidence-table").textContent = "";

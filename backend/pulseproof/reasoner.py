@@ -44,7 +44,8 @@ async def analyse(review_copy: Path) -> dict:
     if not config.GEMINI_API_KEY():
         return {**base, "available": False, "summary": "Physics reasoner offline: GEMINI_API_KEY not set.", "violations": [], "natural_signs": []}
     try:
-        reply = await gemini(PROMPT, video=review_copy.read_bytes(), fps=4, max_tokens=3000, thinking_budget=2048, timeout=120)
+        reply = await gemini(PROMPT, video=review_copy.read_bytes(), fps=4, max_tokens=3000, thinking_budget=2048, timeout=45)
+        base["model"] = f"Gemini video reasoner ({reply.model})"
         data = parse_json(reply.text)
     except (LLMError, ValueError) as e:
         return {**base, "available": False, "summary": f"Physics reasoner failed: {e}", "violations": [], "natural_signs": []}

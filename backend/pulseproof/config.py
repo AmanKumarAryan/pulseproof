@@ -16,12 +16,17 @@ def env(name: str, default: str = "") -> str:
 
 GEMINI_API_KEY = lambda: env("GEMINI_API_KEY")  # noqa: E731  (read lazily so a key added later is picked up on restart)
 NVIDIA_API_KEY = lambda: env("NVIDIA_API_KEY")  # noqa: E731
-GEMINI_MODEL = env("GEMINI_MODEL", "gemini-flash-latest")
+GEMINI_MODEL = env("GEMINI_MODEL", "gemini-3-flash-preview")
+GEMINI_FAST_MODEL = env("GEMINI_FAST_MODEL", "gemini-flash-lite-latest")
+GEMINI_FALLBACKS = [m for m in env("GEMINI_FALLBACKS", "gemini-3-flash-preview,gemini-flash-lite-latest,gemini-3.5-flash").split(",") if m]
 NVIDIA_BASE = env("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1")
-DR_PULSE_MODEL = env("DR_PULSE_MODEL", env("NVIDIA_AGENT_MODEL", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"))
-SHERLOCK_MODEL = env("SHERLOCK_MODEL", env("NVIDIA_AGENT_MODEL", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"))
+# All three agents run on Gemini; NVIDIA is the fallback when no Gemini key is set.
+DR_PULSE_MODEL = env("DR_PULSE_MODEL", GEMINI_FAST_MODEL)
+NEWTON_MODEL = env("NEWTON_MODEL", GEMINI_MODEL)
+SHERLOCK_MODEL = env("SHERLOCK_MODEL", GEMINI_MODEL)
+NVIDIA_AGENT_MODEL = env("NVIDIA_AGENT_MODEL", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning")
 MAX_SECONDS = float(env("MAX_SECONDS", "20"))
 MAX_UPLOAD_MB = int(env("MAX_UPLOAD_MB", "200"))
 DEBATE_ROUNDS = int(env("DEBATE_ROUNDS", "2"))
-AGENT_TIMEOUT = float(env("AGENT_TIMEOUT", "60"))
+AGENT_TIMEOUT = float(env("AGENT_TIMEOUT", "25"))  # per model attempt; then the next fallback is tried
 UPLOAD_DIR = ROOT / "backend" / "uploads"
