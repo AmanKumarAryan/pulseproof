@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+python-multipart
+numpy
+scipy
+opencv-python-headless
+mediapipe
+httpx
+python-dotenv
+scikit-learn
+pytest

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseProof — does this face have a heartbeat?</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🫀</text></svg>" />
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="logo">🫀</span> PulseProof <span class="tag">deepfake detection from biology + physics</span></div>
+    <div id="status" class="status"></div>
+  </header>
+
+  <section id="hero">
+    <h1>Does this face have a heartbeat?</h1>
+    <p>Real skin flushes with every heartbeat, in sync across the whole face. AI faces don't, and they often break physics too.
+      Two models measure it, and three AI experts debate the evidence in front of you.</p>
+    <label id="drop" class="drop">
+      <input id="file" type="file" accept="video/*" hidden />
+      <div class="drop-icon">⬆</div>
+      <div><b>Drop a video of a person</b> or click to choose</div>
+      <div class="small">10–30 s, face visible, 720p or better works best · first 20 s are analysed</div>
+    </label>
+  </section>
+
+  <main id="app" hidden>
+    <section class="top">
+      <div class="player">
+        <video id="video" controls playsinline muted></video>
+        <button id="new" class="ghost">⟲ Analyse another video</button>
+      </div>
+      <div class="side">
+        <div id="verdict" class="verdict pending">
+          <div class="v-label">Verdict</div>
+          <div class="v-main" id="v-main">Analysing…</div>
+          <div class="v-sub" id="v-sub">Models are running</div>
+          <div id="votes"></div>
+        </div>
+        <ol id="stages" class="stages"></ol>
+      </div>
+    </section>
+
+    <h2 class="section">The models</h2>
+    <section class="cards">
+      <article class="card" id="card-biology"><h3>🫀 Biology model</h3><div class="body muted">Waiting…</div></article>
+      <article class="card" id="card-physics"><h3>📐 Measured physics</h3><div class="body muted">Waiting…</div></article>
+      <article class="card" id="card-reasoner"><h3>🎥 Video physics reasoner</h3><div class="body muted">Waiting…</div></article>
+      <article class="card" id="card-provenance"><h3>🗂 Provenance</h3><div class="body muted">Waiting…</div></article>
+    </section>
+
+    <h2 class="section">The debate</h2>
+    <section id="debate" class="debate">
+      <div id="panel" class="panel-agents"></div>
+      <div id="chat" class="chat"><p class="muted">The panel starts once all model reports are in.</p></div>
+      <details id="evidence"><summary>Evidence table the agents see</summary><pre id="evidence-table"></pre></details>
+    </section>
+  </main>
+
+  <footer>PulseProof estimates whether a video shows a live person. It can be wrong; treat it as evidence, not proof.</footer>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
