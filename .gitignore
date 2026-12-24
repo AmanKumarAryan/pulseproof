@@ -8,3 +8,4 @@ cache/
 uploads/
 logs/
 backend/models/community_forensics_vit.onnx
+backend/models/dinov2_small.onnx
