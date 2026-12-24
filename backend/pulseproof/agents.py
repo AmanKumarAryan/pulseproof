@@ -43,7 +43,7 @@ def roster() -> list[Agent]:
               "(same rate, same phase) across the skin and absent from the background. Weigh it ASYMMETRICALLY: in a good-quality video, "
               "a missing or incoherent pulse is strong evidence of FAKE; a pulse that is present is only weak evidence of REAL, because "
               "modern video generators and re-encoding can produce periodic colour changes. Compression, small faces and poor light hide "
-              "a real pulse, so respect the quality gate. You also read the pixel-artifact detector (A rows).",
+              "a real pulse, so respect the quality gate. You also read the pixel-artifact detector (A rows) and temporal straightness (T rows).",
               "gemini" if g else "nvidia", config.DR_PULSE_MODEL if g else nv),
         Agent("newton", "Newton", "Physicist",
               "You are a physicist and VFX supervisor. WATCH THE VIDEO (attached) and judge whether it obeys physics and anatomy: "
@@ -67,7 +67,8 @@ def roster() -> list[Agent]:
     ]
 
 
-def evidence_table(bio: dict, phys: dict, reasoner: dict, prov: dict, vis: dict | None = None) -> tuple[str, set[str]]:
+def evidence_table(bio: dict, phys: dict, reasoner: dict, prov: dict, vis: dict | None = None,
+                   tmp: dict | None = None) -> tuple[str, set[str]]:
     rows: list[tuple[str, str]] = []
     q = bio.get("quality", {})
     rows.append(("B1", f"Biology verdict: {bio.get('verdict')} (p_real={bio.get('p_real')}, heart rate {bio.get('heart_rate_bpm')} bpm). {bio.get('summary')}"))
@@ -93,6 +94,13 @@ def evidence_table(bio: dict, phys: dict, reasoner: dict, prov: dict, vis: dict 
             rows.append(("A2", "Frames the artifact detector flags as AI (time=probability): " + ", ".join(flagged)))
     else:
         rows.append(("A1", f"Pixel-artifact detector unavailable: {vis.get('summary', 'not run')}"))
+    tmp = tmp or {}
+    if tmp.get("available"):
+        rows.append(("T1", f"Temporal straightness ({tmp.get('model')}): {tmp.get('verdict')}. {tmp.get('summary')}"))
+        rows.append(("T2", "Curvature per 2-second clip (start time: degrees): " +
+                     ", ".join(f"{c['t']}s: {c['curv_mean']:.0f}" for c in tmp.get("per_clip", []))))
+    else:
+        rows.append(("T1", f"Temporal straightness unavailable: {tmp.get('summary', 'not run')}"))
     rows.append(("M1", f"Provenance: {prov.get('summary')} Encoder={prov.get('encoder')}, software={prov.get('software')}, "
                        f"codec={prov.get('codec')}, {prov.get('resolution')}, audio={'yes' if prov.get('has_audio') else 'no'}"))
     for i, f in enumerate(prov.get("findings", []), start=2):
@@ -102,12 +110,20 @@ def evidence_table(bio: dict, phys: dict, reasoner: dict, prov: dict, vis: dict 
 
 
 CALIBRATION = """CALIBRATION FACTS (apply them):
-- Modern AI video (Veo, Sora, Kling) often looks physically perfect. Language-model video watchers, including the G rows and
-  your own viewing, miss most of them. So "it looks natural" is WEAK evidence of REAL.
-- The pixel-artifact detector (A rows) was trained on 2.7M images from 4,803 generators. A high score (>= 80%) on several frames
-  is STRONG evidence of FAKE; a score near 0% is moderate evidence of REAL for fully generated video, but says little about face swaps.
+- The newest AI video (Sora 2, Veo 3, Kling) is made to look like casual handheld phone footage and looks physically
+  perfect. Language-model video watchers, including the G rows and YOUR OWN VIEWING, miss most of them. "It looks natural",
+  "handheld camera", "realistic interaction" are therefore almost worthless as evidence of REAL. Don't argue from them.
+- The pixel-artifact detector (A rows) catches older generators well; a high score (>= 80%) is STRONG evidence of FAKE.
+  A score near 0% is WEAK evidence of REAL: it misses many of the newest video generators.
+- Temporal straightness (T rows) targets exactly the newest generators. "likely_ai" is moderate-to-strong evidence of FAKE.
+  It is provisional (threshold from few clips), so don't treat it as proof either.
+- Measured physics (P rows) are measurements, not opinions. Several "suspicious" checks outweigh an impression that it
+  looks real. Camera shake alone does not explain lighting mismatch or skull-shape jumps; say specifically why if you dismiss one.
+- The measurement vote (X1) already counts 60% of the final verdict. Your job is to add what measurements can't see
+  (context, impossible scenarios, captions, watermarks, specific visible defects), and to say UNSURE rather than REAL
+  when the measurements point to FAKE and you have no specific counter-evidence.
 - An impossible or fictional scenario (see Sherlock) is decisive: it cannot be a real recording of a real event.
-- If no face was found, the biology and measured-physics rows are not applicable; say so and rely on the rest."""
+- If no face was found, the biology rows are not applicable; say so and rely on the rest."""
 
 OUTPUT_SPEC = """Reply with JSON only:
 {"verdict":"REAL|FAKE|UNSURE","confidence":0-100,
@@ -186,10 +202,14 @@ def tally(messages: list[dict]) -> dict:
     return {"verdict": verdict, "score": round(score, 3), "confidence": round(abs(score) * 100), "votes": votes}
 
 
-async def debate(bio: dict, phys: dict, reasoner: dict, prov: dict, vis: dict, video: bytes | None,
-                 emit: Callable[[dict], None]) -> dict:
+async def debate(bio: dict, phys: dict, reasoner: dict, prov: dict, vis: dict, tmp: dict, video: bytes | None,
+                 emit: Callable[[dict], None], measurement: list[dict] | None = None) -> dict:
     agents = roster()
-    table, ids = evidence_table(bio, phys, reasoner, prov, vis)
+    table, ids = evidence_table(bio, phys, reasoner, prov, vis, tmp)
+    if measurement:
+        table += "\nX1 | Measurement vote (counts 60% of the final verdict on its own): " + "; ".join(
+            f"{m['source']} -> {m['verdict']} (weight {m['weight']}): {m['reason']}" for m in measurement)
+        ids.add("X1")
     emit({"type": "panel", "agents": [{"id": a.id, "name": a.name, "role": a.role, "model": a.model, "sees_video": a.sees_video} for a in agents],
           "evidence_table": table, "max_rounds": config.DEBATE_ROUNDS})
     transcript: list[dict] = []

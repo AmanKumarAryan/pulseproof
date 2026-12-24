@@ -29,7 +29,7 @@ def _sess():
         if _session is None:
             import onnxruntime as ort
             o = ort.SessionOptions()
-            o.intra_op_num_threads = 3
+            o.intra_op_num_threads = 2  # runs alongside face tracking and the artifact model
             _session = ort.InferenceSession(str(MODEL_PATH), o, providers=["CPUExecutionProvider"])
     return _session
 
@@ -39,7 +39,7 @@ def _prep(rgb: np.ndarray) -> np.ndarray:
     return ((img - MEAN) / STD).transpose(2, 0, 1)
 
 
-def _clips(path: Path, n_clips: int, max_seconds: float) -> list[np.ndarray]:
+def _clips(path: Path, n_clips: int, max_seconds: float) -> list[tuple[float, np.ndarray]]:
     """One sequential decode pass (seeking in H.264 is slow); keep only the frames we need."""
     cap = cv2.VideoCapture(str(path))
     fps = cap.get(cv2.CAP_PROP_FPS) or 30
@@ -64,7 +64,7 @@ def _clips(path: Path, n_clips: int, max_seconds: float) -> list[np.ndarray]:
                 for ci, fi in want[idx]:
                     buf[ci][fi] = x
     cap.release()
-    return [np.stack(c) for c in buf if all(f is not None for f in c)]
+    return [(float(st), np.stack(c)) for st, c in zip(starts, buf) if all(f is not None for f in c)]
 
 
 def trajectory_features(emb: np.ndarray) -> dict:
@@ -79,19 +79,39 @@ def trajectory_features(emb: np.ndarray) -> dict:
             "step_mean": float(rel.mean()), "step_cv": float(rel.std() / (rel.mean() + 1e-8))}
 
 
+# Provisional thresholds on median curvature (degrees), set from 5 dev clips:
+# real 93-97, AI 101-104. Refit on the labelled set.
+REAL_MAX = 97.0
+AI_MIN = 100.0
+
+
 def analyse(path: Path, max_seconds: float = 30.0, n_clips: int = 6) -> dict:
-    base = {"model": "Temporal straightness (DINOv2-small trajectories, after ReStraV NeurIPS 2025)"}
+    base = {"model": "Temporal straightness: DINOv2-small trajectories (after ReStraV, NeurIPS 2025), local ONNX",
+            "provisional": True}
     if not MODEL_PATH.exists():
         return {**base, "available": False, "summary": "DINOv2 model file missing."}
     clips = _clips(path, n_clips, max_seconds)
     if not clips:
         return {**base, "available": False, "summary": "Could not read frames."}
     s = _sess()
-    feats = []
-    for c in clips:
+    per = []
+    for start, c in clips:
         out = s.run(None, {"pixel_values": c.astype(np.float32)})[0]
-        cls = out[:, 0, :]  # CLS token per frame
-        feats.append(trajectory_features(cls))
-    agg = {k: float(np.median([f[k] for f in feats])) for k in feats[0]}
-    return {**base, "available": True, "clips": len(clips), "features": {k: round(v, 3) for k, v in agg.items()},
-            "per_clip": [{k: round(v, 2) for k, v in f.items()} for f in feats]}
+        per.append({"t": round(start, 1), **trajectory_features(out[:, 0, :])})  # CLS token per frame
+    curv = float(np.median([p["curv_mean"] for p in per]))
+    verdict = "likely_ai" if curv >= AI_MIN else "likely_real" if curv <= REAL_MAX else "unclear"
+    n_bent = sum(p["curv_mean"] >= AI_MIN for p in per)
+    return {
+        **base,
+        "available": True,
+        "verdict": verdict,
+        "curvature": round(curv, 1),
+        "thresholds": {"real_max": REAL_MAX, "ai_min": AI_MIN},
+        "clips": len(per),
+        "clips_bent": f"{n_bent}/{len(per)}",
+        "features": {k: round(float(np.median([p[k] for p in per])), 3) for k in per[0] if k != "t"},
+        "per_clip": [{k: round(v, 2) for k, v in p.items()} for p in per],
+        "summary": f"Frame-to-frame path through DINOv2 feature space bends {curv:.0f}\u00b0 on average "
+                   f"(real video so far 93-97\u00b0, AI 101-104\u00b0); {n_bent} of {len(per)} 2-second clips above {AI_MIN:.0f}\u00b0. "
+                   "Provisional: threshold set from 5 clips.",
+    }

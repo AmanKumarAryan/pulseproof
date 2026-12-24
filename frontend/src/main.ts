@@ -14,6 +14,7 @@ const STAGES: [string, string][] = [
   ["physics", "Measured physics checks"],
   ["reasoner", "Video physics reasoner"],
   ["visual", "Pixel-artifact detector"],
+  ["temporal", "Temporal straightness (DINOv2)"],
   ["debate", "Agent debate"],
   ["verdict", "Vote"],
 ];
@@ -62,7 +63,7 @@ async function upload(file: File) {
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail ?? `HTTP ${r.status}`);
     const { job_id } = await r.json();
     setStage("upload", "ok");
-    ["provenance", "biology", "physics", "reasoner", "visual"].forEach((s) => setStage(s, "run"));
+    ["provenance", "biology", "physics", "reasoner", "visual", "temporal"].forEach((s) => setStage(s, "run"));
     listen(job_id);
   } catch (e) {
     setStage("upload", "err");
@@ -100,7 +101,7 @@ function handle(ev: Ev) {
   switch (ev.type) {
     case "report":
       setStage(ev.kind, "ok", ev.ms);
-      ({ biology: renderBiology, physics: renderPhysics, reasoner: renderReasoner, provenance: renderProvenance, visual: renderVisual } as Record<string, (d: any) => void>)[ev.kind]?.(ev.data);
+      ({ biology: renderBiology, physics: renderPhysics, reasoner: renderReasoner, provenance: renderProvenance, visual: renderVisual, temporal: renderTemporal } as Record<string, (d: any) => void>)[ev.kind]?.(ev.data);
       break;
     case "stage":
       if (ev.stage === "debate") setStage("debate", "run");
@@ -116,6 +117,10 @@ function handle(ev: Ev) {
       break;
     case "agent_message":
       renderMessage(ev);
+      break;
+    case "measurement_vote":
+      $("chat").insertAdjacentHTML("beforeend", `<div class="note">📏 <b>Measurement vote</b> (60% of the verdict, no AI): ${
+        (ev.votes ?? []).map((v: any) => `${esc(v.source)} → ${esc(v.verdict)} ×${v.weight}`).join(" · ") || "no usable measurements"}</div>`);
       break;
     case "early_stop":
       $("chat").insertAdjacentHTML("beforeend", `<div class="note">⏩ ${esc(ev.reason)}</div>`);
@@ -225,6 +230,23 @@ function renderVisual(d: any) {
     <div class="small">${esc(d.summary)}</div>`);
 }
 
+function renderTemporal(d: any) {
+  if (!d.available) {
+    card("temporal", "🧭 Temporal straightness", "OFFLINE", "na", d.model, `<div class="muted">${esc(d.summary)}</div>`);
+    return;
+  }
+  const map: Record<string, [string, string]> = { likely_real: ["STRAIGHT", "real"], likely_ai: ["BENT PATH", "fake"], unclear: ["UNCLEAR", "unsure"] };
+  const [pill, cls] = map[d.verdict] ?? ["?", "na"];
+  const lo = 85, hi = 115;
+  const pct = (v: number) => Math.max(0, Math.min(100, ((v - lo) / (hi - lo)) * 100));
+  const bars = (d.per_clip ?? []).map((c: any) => `<span class="ts fbar" data-t="${c.t}" title="${c.t}s: ${c.curv_mean.toFixed(1)}°"><i style="height:${Math.max(4, pct(c.curv_mean))}%;background:${c.curv_mean >= d.thresholds.ai_min ? "var(--fake)" : c.curv_mean <= d.thresholds.real_max ? "var(--real)" : "var(--unsure)"}"></i></span>`).join("");
+  card("temporal", "🧭 Temporal straightness", pill, cls, d.model, `
+    <div><span class="bignum">${d.curvature}°</span><span class="muted"> median bend · ${esc(d.clips_bent)} clips above ${d.thresholds.ai_min}°</span></div>
+    <div class="fbars thr" style="--thr:${100 - pct(d.thresholds.ai_min)}%">${bars}</div>
+    <div class="small">Bend per 2-second clip (click to jump). Dashed line = AI threshold. Real video moves along a straighter path through DINOv2's feature space; generated video bends more.</div>
+    <div class="note">Provisional: threshold set from 5 clips; will be refit on the labelled set.</div>`);
+}
+
 function renderProvenance(d: any) {
   card("provenance", "🗂 Provenance", d.ai_marker ? "AI MARKER" : "NO MARKER", d.ai_marker ? "fake" : "na", d.model, `
     <div>${esc(d.summary)}</div>
@@ -279,11 +301,16 @@ function setVerdict(cls: string, main: string, sub: string) {
 function renderVerdict(ev: Ev) {
   const label: Record<string, [string, string]> = { REAL: ["real", "Real person"], FAKE: ["fake", "Likely AI / deepfake"], INCONCLUSIVE: ["inconclusive", "Inconclusive"] };
   const [cls, main] = label[ev.verdict] ?? ["inconclusive", ev.verdict];
-  setVerdict(cls, main, `Panel confidence ${ev.confidence}% · ${ev.rounds} round${ev.rounds === 1 ? "" : "s"} · ${fmtMs(ev.timings?.total ?? 0)} total`);
-  $("votes").innerHTML = (ev.votes ?? []).map((v: any) => {
-    const col = v.verdict === "REAL" ? "var(--real)" : v.verdict === "FAKE" ? "var(--fake)" : "var(--unsure)";
-    return `<div class="vote"><span>${AVATAR[v.agent] ?? ""} ${esc(v.name)}</span><div class="bar"><i style="width:${v.confidence}%;background:${col}"></i></div><span>${esc(v.verdict)} ${v.confidence}%</span></div>`;
-  }).join("");
+  setVerdict(cls, main, `Confidence ${ev.confidence}% · ${ev.rounds} round${ev.rounds === 1 ? "" : "s"} · ${fmtMs(ev.timings?.total ?? 0)} total`);
+  const col = (v: string) => (v === "REAL" ? "var(--real)" : v === "FAKE" ? "var(--fake)" : "var(--unsure)");
+  const m = ev.measurement ?? { votes: [], share: 0, score: 0 };
+  const p = ev.panel ?? { votes: [], share: 1, score: 0 };
+  const half = (s: number) => `${Math.round(s * 100)}%`;
+  $("votes").innerHTML = `
+    <div class="small">📏 Measurements · ${half(m.share)} of verdict · score ${m.score >= 0 ? "+" : ""}${m.score.toFixed(2)}</div>
+    ${(m.votes ?? []).map((v: any) => `<div class="vote" title="${esc(v.reason)}"><span>${esc(v.source)}</span><div class="bar"><i style="width:${v.weight * 100}%;background:${col(v.verdict)}"></i></div><span>${esc(v.verdict)} ×${v.weight}</span></div>`).join("")}
+    <div class="small" style="margin-top:8px">🗣 Agent panel · ${half(p.share)} of verdict · score ${p.score >= 0 ? "+" : ""}${p.score.toFixed(2)}</div>
+    ${(p.votes ?? []).map((v: any) => `<div class="vote"><span>${AVATAR[v.agent] ?? ""} ${esc(v.name)}</span><div class="bar"><i style="width:${v.confidence}%;background:${col(v.verdict)}"></i></div><span>${esc(v.verdict)} ${v.confidence}%</span></div>`).join("")}`;
 }
 
 // ---------- wiring ----------
@@ -294,7 +321,7 @@ function reset() {
   renderStages();
   setVerdict("pending", "Analysing…", "Models are running");
   $("votes").innerHTML = "";
-  ["biology", "physics", "reasoner", "visual", "provenance"].forEach((id) => { $(`card-${id}`).querySelector(".body")!.innerHTML = `<span class="muted">Waiting…</span>`; });
+  ["biology", "physics", "reasoner", "visual", "temporal", "provenance"].forEach((id) => { $(`card-${id}`).querySelector(".body")!.innerHTML = `<span class="muted">Waiting…</span>`; });
   $("panel").innerHTML = "";
   $("chat").innerHTML = `<p class="muted">The panel starts once all model reports are in.</p>`;
   $("evidence-table").textContent = "";

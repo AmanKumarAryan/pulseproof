@@ -9,8 +9,11 @@ Upload a video of a person. PulseProof checks whether the face has a real heartb
 | Biology model | MediaPipe face mesh (478 points) → POS rPPG pulse from 24 skin patches + 4 background controls → phase coherence, rate agreement, background leakage → logistic score | CPU, our code |
 | Measured physics | Rigid-skull stability, blink dynamics, temporal smoothness, face-vs-head optical flow, lighting consistency | CPU, our code |
 | Video physics reasoner | Gemini watches the clip and lists physical/anatomical impossibilities with timestamps | Gemini API |
+| Pixel-artifact detector | Community Forensics ViT (CVPR 2025, 4,803 generators) on 16 sampled frames | CPU, local ONNX |
+| Temporal straightness | DINOv2-small embeddings of six 2-s clips; curvature of the frame-to-frame trajectory (after ReStraV, NeurIPS 2025). Provisional threshold | CPU, local ONNX |
 | Provenance | ffprobe metadata + scan for C2PA / generator markers | CPU |
-| Debate | Dr. Pulse (physiologist), Newton (physicist, watches the video), Sherlock (forensic skeptic). Round 1 independent, early stop if unanimous, round 2 rebuttals, confidence-weighted vote; claims must cite evidence IDs | NVIDIA NIM + Gemini |
+| Measurement vote | Deterministic weighted vote from the models above, 60% of the verdict | our code |
+| Debate | Dr. Pulse (physiologist), Newton (physicist, watches the video), Sherlock (forensic skeptic). Round 1 independent, early stop if unanimous, round 2 rebuttals, confidence-weighted vote (40% of the verdict); claims must cite evidence IDs | NVIDIA NIM + Gemini |
 
 ## Run locally
 

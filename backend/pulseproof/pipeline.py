@@ -8,7 +8,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from . import agents, bio, config, physics, provenance, reasoner, visual
+from . import agents, bio, decide, config, physics, provenance, reasoner, temporal, visual
 from .tracking import track_video
 
 
@@ -61,6 +61,14 @@ async def run(video_path: Path, emit: Callable[[dict], None]) -> dict:
             emit({"type": "report", "kind": "visual", "data": v, "ms": timings["visual"]})
             return v
 
+        async def temporal_task():
+            s = time.monotonic()
+            emit({"type": "stage", "stage": "temporal", "message": "DINOv2 is tracing the video's path through feature space"})
+            t = await asyncio.to_thread(temporal.analyse, video_path, config.MAX_SECONDS)
+            done("temporal", s)
+            emit({"type": "report", "kind": "temporal", "data": t, "ms": timings["temporal"]})
+            return t
+
         async def reasoner_task():
             s = time.monotonic()
             emit({"type": "stage", "stage": "reasoner", "message": "Video reasoner is watching the clip"})
@@ -71,18 +79,21 @@ async def run(video_path: Path, emit: Callable[[dict], None]) -> dict:
             return r
 
         emit({"type": "stage", "stage": "models", "message": "Running all models in parallel"})
-        prov, (b, p), r, v = await asyncio.gather(provenance_task(), local_models_task(), reasoner_task(), visual_task())
+        prov, (b, p), r, v, tm = await asyncio.gather(provenance_task(), local_models_task(), reasoner_task(), visual_task(), temporal_task())
 
         s = time.monotonic()
         emit({"type": "stage", "stage": "debate", "message": "Agents are debating"})
         video_bytes = review.read_bytes() if review.exists() else None
-        result = await agents.debate(b, p, r, prov, v, video_bytes, emit)
+        mvotes = decide.measurement_votes(b, p, r, prov, v, tm)
+        emit({"type": "measurement_vote", "votes": mvotes, "score": round(decide.score(mvotes), 3)})
+        panel = await agents.debate(b, p, r, prov, v, tm, video_bytes, emit, mvotes)
+        result = {**decide.combine(mvotes, panel), "rounds": panel.get("rounds", 0)}
         done("debate", s)
 
     timings["total"] = int((time.monotonic() - t0) * 1000)
     final = {"type": "verdict", **result, "timings": timings,
              "models": {"biology": b.get("verdict"), "physics_suspicious": p.get("suspicious"),
-                        "reasoner": r.get("overall"), "visual": v.get("verdict"),
+                        "reasoner": r.get("overall"), "visual": v.get("verdict"), "temporal": tm.get("verdict"),
                         "provenance_ai_marker": prov.get("ai_marker")}}
     emit(final)
     return final
