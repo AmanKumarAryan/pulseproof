@@ -27,7 +27,7 @@ def measurement_votes(bio: dict, phys: dict, reasoner: dict, prov: dict, vis: di
             votes.append(_v("Pixel artifacts", "FAKE", 0.7, f"AI score {vis.get('p_fake', 0):.0%}"))
         elif vis.get("verdict") == "likely_real":
             votes.append(_v("Pixel artifacts", "REAL", 0.2, "no artifacts (weak: misses the newest generators)"))
-    if tmp.get("available"):
+    if tmp.get("available") and tmp.get("votes", False):  # experimental: confounded by compression + low motion
         if tmp.get("verdict") == "likely_ai":
             votes.append(_v("Temporal straightness", "FAKE", 0.6, f"path bends {tmp.get('curvature')}°"))
         elif tmp.get("verdict") == "likely_real":
@@ -39,7 +39,8 @@ def measurement_votes(bio: dict, phys: dict, reasoner: dict, prov: dict, vis: di
         votes.append(_v("Measured physics", "REAL", 0.3, f"all {usable} checks normal"))
     q_ok = bio.get("quality", {}).get("ok")
     if bio.get("verdict") == "no_pulse" and q_ok:
-        votes.append(_v("Biology", "FAKE", 0.6, "no consistent heartbeat in a good-quality face"))
+        # 0.45: on its own this can't turn a video red; compressed real faces sometimes lose the pulse.
+        votes.append(_v("Biology", "FAKE", 0.45, "no consistent heartbeat in a good-quality face"))
     elif bio.get("verdict") == "real_pulse":
         votes.append(_v("Biology", "REAL", 0.3, f"consistent heartbeat ~{bio.get('heart_rate_bpm')} bpm (weak: can be imitated)"))
     if reasoner.get("available"):
@@ -65,3 +66,20 @@ def combine(model_votes: list[dict], agent_result: dict) -> dict:
             "measurement": {"score": round(ms, 3), "share": share, "votes": model_votes},
             "panel": {"score": round(ag, 3), "share": round(1 - share, 2), "verdict": agent_result.get("verdict"),
                       "votes": agent_result.get("votes", [])}}
+
+
+def standalone(votes: list[dict]) -> dict:
+    """Verdict from measurements only (extension / no-debate mode). Red needs strong evidence, green needs real support."""
+    sc = score(votes)
+    fake_w = sum(v["weight"] for v in votes if v["verdict"] == "FAKE")
+    real_w = sum(v["weight"] for v in votes if v["verdict"] == "REAL")
+    if any(v["source"] == "Provenance" for v in votes) or (sc <= -0.25 and fake_w >= 0.6):
+        verdict = "FAKE"
+    elif sc <= -0.25:
+        verdict = "POSSIBLY_AI"
+    elif sc >= 0.25 and real_w >= 0.4:
+        verdict = "REAL"
+    else:
+        verdict = "UNSURE"
+    return {"verdict": verdict, "score": round(sc, 3), "p_ai": round((1 - sc) / 2 * 100),
+            "measurement": {"score": round(sc, 3), "share": 1.0, "votes": votes}}

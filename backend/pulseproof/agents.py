@@ -115,8 +115,8 @@ CALIBRATION = """CALIBRATION FACTS (apply them):
   "handheld camera", "realistic interaction" are therefore almost worthless as evidence of REAL. Don't argue from them.
 - The pixel-artifact detector (A rows) catches older generators well; a high score (>= 80%) is STRONG evidence of FAKE.
   A score near 0% is WEAK evidence of REAL: it misses many of the newest video generators.
-- Temporal straightness (T rows) targets exactly the newest generators. "likely_ai" is moderate-to-strong evidence of FAKE.
-  It is provisional (threshold from few clips), so don't treat it as proof either.
+- Temporal straightness (T rows) is EXPERIMENTAL and does not vote: compressed, low-motion real video also scores high.
+  Mention it only as a weak hint, never as a main reason.
 - Measured physics (P rows) are measurements, not opinions. Several "suspicious" checks outweigh an impression that it
   looks real. Camera shake alone does not explain lighting mismatch or skull-shape jumps; say specifically why if you dismiss one.
 - The measurement vote (X1) already counts 60% of the final verdict. Your job is to add what measurements can't see

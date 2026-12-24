@@ -10,11 +10,11 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request, UploadFile
+from fastapi import FastAPI, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 
-from . import config, pipeline, quick
+from . import config, pipeline, temporal, visual
 
 log = logging.getLogger("pulseproof")
 app = FastAPI(title="PulseProof API")
@@ -22,36 +22,69 @@ app = FastAPI(title="PulseProof API")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_origin_regex=r"^chrome-extension://[a-p]{32}$", allow_methods=["*"], allow_headers=["*"])
 
-QUICK_CACHE: dict[str, dict] = {}
-QUICK_MAX_BYTES = 12 * 1024 * 1024
+SCAN_CACHE: dict[str, dict] = {}
+
+
+def _warmup() -> None:
+    """Load the ONNX models at startup so the first scan isn't slow."""
+    if visual.MODEL_PATH.exists():
+        visual._get_session()
+    if temporal.MODEL_PATH.exists():
+        temporal._sess()
 
 
 @app.on_event("startup")
 async def _warm():
-    await asyncio.to_thread(quick.warmup)
+    await asyncio.to_thread(_warmup)
+SCAN_BUDGET_S = float(__import__("os").environ.get("SCAN_BUDGET_S", "18"))
 
 
-@app.post("/api/quick")
-async def quick_check(request: Request):
-    """Fast verdict for the browser extension. Body: {key, platform, sequence:[jpeg b64], stills:[jpeg b64], text:{...}}"""
-    body = await request.body()
-    if len(body) > QUICK_MAX_BYTES:
-        raise HTTPException(413, "Payload too large")
+@app.post("/api/scan")
+async def scan(file: UploadFile, key: str = Form(""), platform: str = Form("web")):
+    """
+    Extension endpoint: a ~10 s clip recorded from the playing video. Runs every model except the
+    debate, with a hard time budget, and returns one JSON verdict.
+    """
+    key = key[:300]
+    if key and key in SCAN_CACHE:
+        return {**SCAN_CACHE[key], "cached": True}
+    config.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    job = uuid.uuid4().hex[:12]
+    raw = config.UPLOAD_DIR / f"scan-{job}{Path(file.filename or '').suffix.lower() or '.webm'}"
+    mp4 = config.UPLOAD_DIR / f"scan-{job}.mp4"
+    size, limit = 0, 40 * 1024 * 1024
+    with raw.open("wb") as out:
+        while chunk := await file.read(1024 * 1024):
+            size += len(chunk)
+            if size > limit:
+                out.close()
+                raw.unlink(missing_ok=True)
+                raise HTTPException(413, "Clip too large")
+            out.write(chunk)
+    t0 = asyncio.get_running_loop().time()
     try:
-        payload = json.loads(body)
-    except json.JSONDecodeError:
-        raise HTTPException(400, "Invalid JSON")
-    if not isinstance(payload, dict):
-        raise HTTPException(400, "Expected a JSON object")
-    key = str(payload.get("key") or "")[:300]
-    if key and key in QUICK_CACHE and not payload.get("prior_windows"):
-        return {**QUICK_CACHE[key], "cached": True}
-    result = await quick.analyse(payload)
-    if key and result.get("final"):
-        if len(QUICK_CACHE) > 2000:
-            QUICK_CACHE.clear()
-        QUICK_CACHE[key] = result
+        # MediaRecorder WebM has no index and variable timestamps; make a constant-rate MP4 the models can seek in.
+        proc = await asyncio.create_subprocess_exec(
+            "ffmpeg", "-loglevel", "error", "-y", "-i", str(raw), "-an", "-c:v", "libx264", "-preset", "ultrafast",
+            "-crf", "12", "-fps_mode", "cfr", "-r", "30", "-movflags", "+faststart", str(mp4))
+        if await proc.wait() != 0 or not mp4.exists():
+            raise HTTPException(400, "Could not decode the recorded clip")
+        prep_ms = int((asyncio.get_running_loop().time() - t0) * 1000)
+        result = await pipeline.run(mp4, lambda ev: None, debate=False, budget_s=max(5.0, SCAN_BUDGET_S - prep_ms / 1000),
+                                    max_seconds=12, fast=True)
+        result = {k: v for k, v in result.items() if k != "type"}
+        result["timings"]["prepare"] = prep_ms
+        result["timings"]["total"] += prep_ms
+        result["platform"] = platform[:20]
+    finally:
+        raw.unlink(missing_ok=True)
+        mp4.unlink(missing_ok=True)
+    if key and result["verdict"] in ("FAKE", "REAL"):
+        if len(SCAN_CACHE) > 2000:
+            SCAN_CACHE.clear()
+        SCAN_CACHE[key] = result
     return result
+
 
 ALLOWED_EXT = {".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi"}
 

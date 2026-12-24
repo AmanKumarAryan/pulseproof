@@ -13,15 +13,16 @@ Test without social media: open http://127.0.0.1:5173/extension-test.html and pi
 
 ## How it works
 
-1. Watches every `<video>` on the page. When one is ≥60% on screen and playing, it grabs **36 frames over 3 s**
-   (448 px, JPEG 92) and **3 stills** (720 px) straight from the video element, plus the caption, nearby text and comments.
-2. The service worker posts them to `POST /api/quick`. The server runs, in parallel:
-   - pixel-artifact model (Community Forensics ViT) on the stills
-   - motion-path model (DINOv2 straightness) on the frame sequence
-   - platform AI labels and AI hashtags in the text (instant)
-   - Gemini Flash-Lite context check: caption, comments, 2 stills (impossible scenario, watermarks, admissions)
-3. Verdict on the video: **red frame + banner** = likely AI, **amber dashed** = possibly AI, small green badge = no AI signs,
-   grey = can't tell. Click the banner for the reasons. Unsure videos get one more 3-s capture.
+1. Watches every `<video>` on the page. When one is ≥60% on screen and playing, it records **10 s** of it with
+   `MediaRecorder` (VP9/VP8 WebM, 8 Mbit/s) straight from the video element. No download, no screen capture.
+2. The service worker uploads the clip to `POST /api/scan`. The server converts it to MP4 and runs, in parallel and
+   with a **hard 18-s budget** (a model that runs over is skipped):
+   - heartbeat (rPPG over 24 skin patches) and measured physics (rigid skull, blinks, smoothness, face-vs-head motion, lighting)
+   - Gemini video reasoner (physics/anatomy violations, 2 fps)
+   - pixel-artifact model (Community Forensics ViT, 8 frames)
+   - provenance scan
+3. A deterministic weighted vote decides (no agent debate, no caption reading). **Red frame + banner** = likely AI,
+   **amber dashed** = possibly AI, green badge = no AI signs, grey = can't tell. Click the banner for the reasons.
 
-Dropped from quick mode for speed: face tracking, heartbeat, measured physics, Gemini video upload, agent debate.
-Use the website for the full analysis.
+Not in fast mode: the agent debate, and DINOv2 motion path (experimental; it doesn't vote because compressed,
+low-motion real video also scores high). Use the website for the full analysis.

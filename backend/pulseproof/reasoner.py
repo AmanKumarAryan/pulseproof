@@ -39,12 +39,14 @@ def make_review_copy(src: Path, dst: Path, max_seconds: float) -> Path:
     return dst
 
 
-async def analyse(review_copy: Path) -> dict:
+async def analyse(review_copy: Path, fast: bool = False) -> dict:
     base = {"model": f"Gemini video reasoner ({config.GEMINI_MODEL})"}
     if not config.GEMINI_API_KEY():
         return {**base, "available": False, "summary": "Physics reasoner offline: GEMINI_API_KEY not set.", "violations": [], "natural_signs": []}
     try:
-        reply = await gemini(PROMPT, video=review_copy.read_bytes(), fps=4, max_tokens=3000, thinking_budget=2048, timeout=45)
+        # Fast mode: fewer frames and less thinking so it fits the extension's time budget.
+        reply = await gemini(PROMPT, video=review_copy.read_bytes(), fps=2 if fast else 4, max_tokens=2000 if fast else 3000,
+                             thinking_budget=768 if fast else 2048, timeout=14 if fast else 45)
         base["model"] = f"Gemini video reasoner ({reply.model})"
         data = parse_json(reply.text)
     except (LLMError, ValueError) as e:

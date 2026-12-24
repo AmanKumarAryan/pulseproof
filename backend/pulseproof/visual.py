@@ -43,25 +43,30 @@ def _preprocess(rgb: np.ndarray) -> np.ndarray:
 
 
 def sample_frames(path: Path, n: int = 8, max_seconds: float = 20.0) -> list[tuple[float, np.ndarray]]:
+    """Evenly spaced frames in one sequential pass (seeking re-decodes from the previous keyframe each time)."""
     cap = cv2.VideoCapture(str(path))
     fps = cap.get(cv2.CAP_PROP_FPS) or 30
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
     last = min(total - 1 if total > 0 else int(max_seconds * fps), int(max_seconds * fps))
-    out = []
-    for idx in np.linspace(0, max(last, 0), n).astype(int):
-        cap.set(cv2.CAP_PROP_POS_FRAMES, int(idx))
-        ok, bgr = cap.read()
-        if ok:
-            out.append((idx / fps, cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)))
+    want = set(np.linspace(0, max(last, 0), n).astype(int).tolist())
+    out, idx = [], -1
+    while idx < max(want):
+        if not cap.grab():
+            break
+        idx += 1
+        if idx in want:
+            ok, bgr = cap.retrieve()
+            if ok:
+                out.append((idx / fps, cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)))
     cap.release()
     return out
 
 
-def analyse(path: Path, max_seconds: float = 20.0) -> dict:
+def analyse(path: Path, max_seconds: float = 20.0, n_frames: int = 16) -> dict:
     base = {"model": "Community Forensics ViT (CVPR 2025, 4,803 generators), local ONNX"}
     if not MODEL_PATH.exists():
         return {**base, "available": False, "summary": f"Model file missing; download {MODEL_URL} to {MODEL_PATH}"}
-    frames = sample_frames(path, 16, max_seconds)
+    frames = sample_frames(path, n_frames, max_seconds)
     if not frames:
         return {**base, "available": False, "summary": "Could not read frames."}
     sess = _get_session()

@@ -18,14 +18,14 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     const { apiBase } = await settings();
     if (msg.type === "scan") {
       const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 20000);
+      const timer = setTimeout(() => ctl.abort(), 45000);
       try {
-        const r = await fetch(`${apiBase}/api/quick`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(msg.payload),
-          signal: ctl.signal,
-        });
+        const clip = await (await fetch(msg.clip)).blob(); // data: URL from the content script
+        const fd = new FormData();
+        fd.append("file", clip, "clip.webm");
+        fd.append("key", msg.key || "");
+        fd.append("platform", msg.platform || "web");
+        const r = await fetch(`${apiBase}/api/scan`, { method: "POST", body: fd, signal: ctl.signal });
         if (!r.ok) throw new Error(`API HTTP ${r.status}`);
         const result = await r.json();
         await bump("scanned");

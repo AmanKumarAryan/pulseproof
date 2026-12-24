@@ -111,7 +111,9 @@ def analyse(path: Path, max_seconds: float = 30.0, n_clips: int = 6) -> dict:
         "clips_bent": f"{n_bent}/{len(per)}",
         "features": {k: round(float(np.median([p[k] for p in per])), 3) for k in per[0] if k != "t"},
         "per_clip": [{k: round(v, 2) for k, v in p.items()} for p in per],
-        "summary": f"Frame-to-frame path through DINOv2 feature space bends {curv:.0f}\u00b0 on average "
-                   f"(real video so far 93-97\u00b0, AI 101-104\u00b0); {n_bent} of {len(per)} 2-second clips above {AI_MIN:.0f}\u00b0. "
-                   "Provisional: threshold set from 5 clips.",
+        "votes": False,
+        "summary": f"Frame-to-frame path through DINOv2 feature space bends {curv:.0f}\u00b0 on average; "
+                   f"{n_bent} of {len(per)} 2-second clips above {AI_MIN:.0f}\u00b0. EXPERIMENTAL, NOT VOTING: low-motion, heavily "
+                   "compressed real video (e.g. Instagram talking heads) also bends 105-108\u00b0, because compression noise "
+                   "dominates small motion.",
     }
