@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>PulseProof extension test feed</title>
+  <style>
+    body { margin: 0; background: #0b0e14; color: #e7ecf3; font: 15px system-ui, sans-serif; }
+    header { padding: 16px 24px; border-bottom: 1px solid #273043; display: flex; gap: 16px; align-items: center; }
+    main { max-width: 480px; margin: 0 auto; padding: 24px 0; display: flex; flex-direction: column; gap: 40px; }
+    article { background: #131822; border: 1px solid #273043; border-radius: 14px; overflow: hidden; }
+    article video { width: 100%; display: block; background: #000; max-height: 80vh; }
+    article p { margin: 0; padding: 12px 14px; color: #c9d1dd; }
+    .muted { color: #8a94a7; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <b>PulseProof test feed</b>
+    <input id="files" type="file" accept="video/*" multiple />
+    <span class="muted">Pick local clips; they play here like a social feed so the extension can scan them.</span>
+  </header>
+  <main id="feed"></main>
+  <script>
+    document.getElementById("files").addEventListener("change", (e) => {
+      const feed = document.getElementById("feed");
+      for (const f of e.target.files) {
+        const a = document.createElement("article");
+        const v = document.createElement("video");
+        v.src = URL.createObjectURL(f);
+        Object.assign(v, { muted: true, loop: true, autoplay: true, playsInline: true, controls: true });
+        const p = document.createElement("p");
+        p.textContent = `@tester · ${f.name}`;
+        a.append(v, p);
+        feed.append(a);
+      }
+    });
+  </script>
+</body>
+</html>

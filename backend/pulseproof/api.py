@@ -10,16 +10,48 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi import FastAPI, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 
-from . import config, pipeline
+from . import config, pipeline, quick
 
 log = logging.getLogger("pulseproof")
 app = FastAPI(title="PulseProof API")
+# The extension calls from its service worker (origin chrome-extension://<id>), the website from :5173.
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-                   allow_methods=["*"], allow_headers=["*"])
+                   allow_origin_regex=r"^chrome-extension://[a-p]{32}$", allow_methods=["*"], allow_headers=["*"])
+
+QUICK_CACHE: dict[str, dict] = {}
+QUICK_MAX_BYTES = 12 * 1024 * 1024
+
+
+@app.on_event("startup")
+async def _warm():
+    await asyncio.to_thread(quick.warmup)
+
+
+@app.post("/api/quick")
+async def quick_check(request: Request):
+    """Fast verdict for the browser extension. Body: {key, platform, sequence:[jpeg b64], stills:[jpeg b64], text:{...}}"""
+    body = await request.body()
+    if len(body) > QUICK_MAX_BYTES:
+        raise HTTPException(413, "Payload too large")
+    try:
+        payload = json.loads(body)
+    except json.JSONDecodeError:
+        raise HTTPException(400, "Invalid JSON")
+    if not isinstance(payload, dict):
+        raise HTTPException(400, "Expected a JSON object")
+    key = str(payload.get("key") or "")[:300]
+    if key and key in QUICK_CACHE and not payload.get("prior_windows"):
+        return {**QUICK_CACHE[key], "cached": True}
+    result = await quick.analyse(payload)
+    if key and result.get("final"):
+        if len(QUICK_CACHE) > 2000:
+            QUICK_CACHE.clear()
+        QUICK_CACHE[key] = result
+    return result
 
 ALLOWED_EXT = {".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi"}
 

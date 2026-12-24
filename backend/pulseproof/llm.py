@@ -49,8 +49,9 @@ RETRYABLE = {429, 500, 503, 504}
 
 async def gemini(prompt: str, *, video: bytes | None = None, images: list[bytes] | None = None, json_mode: bool = True,
                  max_tokens: int = 2048, thinking_budget: int = 1024, fps: float | None = None,
-                 timeout: float | None = None, model: str | None = None, system: str | None = None) -> Reply:
-    """Call Gemini. On overload/quota errors, falls back through GEMINI_FALLBACKS."""
+                 timeout: float | None = None, model: str | None = None, system: str | None = None,
+                 fallback: bool = True) -> Reply:
+    """Call Gemini. On overload/quota errors, falls back through GEMINI_FALLBACKS (unless fallback=False)."""
     key = config.GEMINI_API_KEY()
     if not key:
         raise LLMError("GEMINI_API_KEY is not set")
@@ -70,7 +71,9 @@ async def gemini(prompt: str, *, video: bytes | None = None, images: list[bytes]
     body: dict = {"contents": [{"role": "user", "parts": parts}], "generationConfig": gen}
     if system:
         body["systemInstruction"] = {"parts": [{"text": system}]}
-    chain = [model or config.GEMINI_MODEL] + [m for m in config.GEMINI_FALLBACKS if m != (model or config.GEMINI_MODEL)]
+    chain = [model or config.GEMINI_MODEL]
+    if fallback:
+        chain += [m for m in config.GEMINI_FALLBACKS if m != chain[0]]
     errors = []
     async with httpx.AsyncClient(timeout=timeout or config.AGENT_TIMEOUT) as c:
         for m in chain:

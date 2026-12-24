@@ -29,7 +29,7 @@ def _sess():
         if _session is None:
             import onnxruntime as ort
             o = ort.SessionOptions()
-            o.intra_op_num_threads = 2  # runs alongside face tracking and the artifact model
+            o.intra_op_num_threads = 4
             _session = ort.InferenceSession(str(MODEL_PATH), o, providers=["CPUExecutionProvider"])
     return _session
 
