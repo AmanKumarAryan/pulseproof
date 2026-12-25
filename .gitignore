@@ -16,3 +16,9 @@ video/.hyperframes/
 video/renders/
 video/AGENTS.md
 video/CLAUDE.md
+
+# local data / editor
+.DS_Store
+*.log
+.vscode/
+.idea/
