@@ -27,3 +27,16 @@ cd ../frontend && npm install && npm run dev   # http://localhost:5173
 CLI: `cd backend && PYTHONPATH=. .venv/bin/python scripts/analyze.py video.mp4`
 
 Uploaded videos are deleted after analysis. PulseProof gives evidence, not proof.
+
+## Deploy (Hugging Face Space, free CPU)
+
+One Docker image serves the website and the API on port 7860. Model weights are downloaded from their public sources at build time and checked against SHA-256.
+
+```bash
+docker build --network=host -t pulseproof .          # optional local test
+docker run --rm -p 7860:7860 --env-file .env pulseproof
+hf auth login                                         # Write token
+~/.local/share/uv/tools/huggingface-hub/bin/python deploy/hf_space.py pulseproof
+```
+
+`deploy/hf_space.py` uploads only what the Dockerfile needs and sets `GEMINI_API_KEY` / `NVIDIA_API_KEY` from `.env` as Space secrets.
