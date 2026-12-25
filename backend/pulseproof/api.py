@@ -13,6 +13,7 @@ from pathlib import Path
 from fastapi import FastAPI, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
+from fastapi.staticfiles import StaticFiles
 
 from . import config, pipeline, temporal, visual
 
@@ -23,6 +24,8 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http
                    allow_origin_regex=r"^chrome-extension://[a-p]{32}$", allow_methods=["*"], allow_headers=["*"])
 
 SCAN_CACHE: dict[str, dict] = {}
+# A hosted CPU box runs one analysis well; more at once just makes every job slow. Extra jobs wait their turn.
+RUN_SLOTS = asyncio.Semaphore(config.MAX_CONCURRENT_JOBS)
 
 
 def _warmup() -> None:
@@ -71,7 +74,8 @@ async def scan(file: UploadFile, key: str = Form(""), platform: str = Form("web"
         prep_ms = int((asyncio.get_running_loop().time() - t0) * 1000)
         # Same workflow as the website: every model, then the agent debate.
         events: list[dict] = []
-        result = await pipeline.run(mp4, events.append, debate=True, max_seconds=12)
+        async with RUN_SLOTS:
+            result = await pipeline.run(mp4, events.append, debate=True, max_seconds=12)
         result["debate"] = [{"round": e["round"], "agent": e["agent"], "name": e["name"], "verdict": e.get("verdict"),
                              "confidence": e.get("confidence"), "argument": e.get("argument") or e.get("error", ""),
                              "evidence": [x["id"] for x in e.get("evidence", [])]}
@@ -121,7 +125,10 @@ async def health():
 
 async def _run_job(job: Job, path: Path) -> None:
     try:
-        await pipeline.run(path, job.push)
+        if RUN_SLOTS.locked():
+            job.push({"type": "queued", "message": "Another video is being analysed; yours starts next."})
+        async with RUN_SLOTS:
+            await pipeline.run(path, job.push)
     except Exception as e:  # report failure to the browser instead of hanging
         log.exception("analysis failed")
         job.push({"type": "error", "message": f"Analysis failed: {e}"})
@@ -156,6 +163,10 @@ async def analyze(file: UploadFile):
     if cached and JOBS.get(cached) and JOBS[cached].finished and not any(e["type"] == "error" for e in JOBS[cached].events):
         path.unlink(missing_ok=True)
         return {"job_id": cached, "cached": True}
+    if len(JOBS) >= 200:  # keep memory bounded on a long-running server: drop the oldest finished jobs
+        for old in [k for k, j in JOBS.items() if j.finished][:50]:
+            BY_SHA.pop(JOBS[old].sha, None)
+            del JOBS[old]
     job = Job(job_id, sha)
     JOBS[job_id] = job
     BY_SHA[sha] = job_id
@@ -186,3 +197,9 @@ async def events(job_id: str):
                 yield ": keep-alive\n\n"
 
     return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+# Production: serve the built website from the same origin (set STATIC_DIR, e.g. in the Docker image).
+# Mounted last so every /api route above takes precedence.
+if config.STATIC_DIR and Path(config.STATIC_DIR).is_dir():
+    app.mount("/", StaticFiles(directory=config.STATIC_DIR, html=True), name="site")

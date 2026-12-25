@@ -129,6 +129,9 @@ function handle(ev: Ev) {
       $("chat").insertAdjacentHTML("beforeend", `<div class="note"><b>Measurement vote</b> (60% of the verdict, no AI): ${
         (ev.votes ?? []).map((v: any) => `${esc(v.source)} → ${esc(v.verdict)} ×${v.weight}`).join(" · ") || "no usable measurements"}</div>`);
       break;
+    case "queued":
+      $("v-sub").textContent = ev.message;
+      break;
     case "early_stop":
       $("chat").insertAdjacentHTML("beforeend", `<div class="note">Early stop: ${esc(ev.reason)}</div>`);
       break;

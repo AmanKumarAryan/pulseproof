@@ -29,4 +29,6 @@ MAX_SECONDS = float(env("MAX_SECONDS", "30"))
 MAX_UPLOAD_MB = int(env("MAX_UPLOAD_MB", "200"))
 DEBATE_ROUNDS = int(env("DEBATE_ROUNDS", "2"))
 AGENT_TIMEOUT = float(env("AGENT_TIMEOUT", "25"))  # per model attempt; then the next fallback is tried
-UPLOAD_DIR = ROOT / "backend" / "uploads"
+UPLOAD_DIR = Path(env("UPLOAD_DIR")) if env("UPLOAD_DIR") else ROOT / "backend" / "uploads"
+MAX_CONCURRENT_JOBS = max(1, int(env("MAX_CONCURRENT_JOBS", "2")))
+STATIC_DIR = env("STATIC_DIR")  # built frontend (frontend/dist); empty in dev, where Vite serves it
