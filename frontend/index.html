@@ -3,64 +3,340 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PulseProof — does this face have a heartbeat?</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🫀</text></svg>" />
-  <link rel="stylesheet" href="/src/styles.css" />
+  <title>PulseProof · Does this face have a heartbeat?</title>
+  <meta name="description" content="PulseProof detects AI-generated video of people from biology and physics: six models measure it, three AI agents debate the evidence, and you see every step." />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/landing.css" />
 </head>
 <body>
-  <header>
-    <div class="brand"><span class="logo">🫀</span> PulseProof <span class="tag">deepfake detection from biology + physics</span></div>
-    <div id="status" class="status"></div>
+  <div class="progress" id="progress"></div>
+
+  <nav class="nav" id="nav">
+    <a href="#top" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0a0a0a"/><path d="M5 17h6l2.5-6 4 12 3-9 1.5 3H27" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>PulseProof</a>
+    <div class="nav-links">
+      <a href="#how">How it works</a>
+      <a href="#models">Models</a>
+      <a href="#debate">Debate</a>
+      <a href="#vote">The vote</a>
+      <a href="#extension">Extension</a>
+      <a href="#results">Results</a>
+    </div>
+    <a class="btn btn-dark btn-sm" href="/app.html">Open the analyser <span aria-hidden="true">→</span></a>
+  </nav>
+
+  <!-- ============ HERO ============ -->
+  <header class="hero" id="top">
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <div class="pill" data-reveal><span class="dot-live"></span> Deepfake detection from biology and physics</div>
+        <h1 data-reveal>Does this face have a <em>heartbeat?</em></h1>
+        <p class="lead" data-reveal>Real skin flushes slightly with every heartbeat, in sync across the whole face. AI-generated faces don't, and they often break physics too.
+          PulseProof measures both with six models, then three AI agents debate the evidence in front of you.</p>
+        <div class="hero-cta" data-reveal>
+          <a class="btn btn-sky" href="/app.html">Analyse a video</a>
+          <a class="btn btn-line" href="#film">Watch the 35-second film</a>
+        </div>
+        <div class="hero-meta" data-reveal>
+          <span><b>6</b> models</span><span class="sep"></span>
+          <span><b>3</b> debating agents</span><span class="sep"></span>
+          <span><b>1</b> verdict you can audit</span>
+        </div>
+      </div>
+
+      <div class="lab" data-reveal>
+        <div class="lab-head">
+          <div class="lab-title"><span class="lab-dot"></span> Pulse lab <span class="muted">· live simulation</span></div>
+          <div class="seg" id="lab-seg" role="tablist">
+            <button class="on" data-mode="real" role="tab">Real person</button>
+            <button data-mode="fake" role="tab">AI-generated</button>
+          </div>
+        </div>
+        <div class="lab-body">
+          <canvas id="face" width="360" height="360" aria-label="Face with 24 skin patches pulsing"></canvas>
+          <div class="lab-side">
+            <div class="metric"><div class="m-k">Heart rate</div><div class="m-v" id="m-hr">72 <small>bpm</small></div></div>
+            <div class="metric"><div class="m-k">Phase coherence</div><div class="m-v" id="m-coh">0.94</div><div class="bar"><i id="m-coh-bar"></i></div></div>
+            <div class="metric"><div class="m-k">Patches agreeing</div><div class="m-v" id="m-agree">24 <small>/ 24</small></div></div>
+            <div class="metric verdict-mini" id="m-verdict">Consistent heartbeat</div>
+          </div>
+        </div>
+        <canvas id="waves" width="720" height="130" aria-label="Pulse waveforms of six skin patches"></canvas>
+        <div class="lab-foot muted">Hover a patch on the face to follow its signal. Each dot is one of the 24 skin patches PulseProof reads with remote photoplethysmography.</div>
+      </div>
+    </div>
   </header>
 
-  <section id="hero">
-    <h1>Does this face have a heartbeat?</h1>
-    <p>Real skin flushes with every heartbeat, in sync across the whole face. AI faces don't, and they often break physics too.
-      Six models examine it, and three AI experts debate the evidence in front of you: a physiologist, a physicist, and a detective who asks whether the scene could happen in real life at all.</p>
-    <label id="drop" class="drop">
-      <input id="file" type="file" accept="video/*" hidden />
-      <div class="drop-icon">⬆</div>
-      <div><b>Drop a video of a person</b> or click to choose</div>
-      <div class="small">10–30 s, face visible, 720p or better works best · first 30 s are analysed</div>
-    </label>
+  <!-- ============ TICKER ============ -->
+  <section class="ticker" aria-label="Key numbers">
+    <div class="ticker-track">
+      <span>478 face landmarks per frame</span><span>24 skin patches + 4 background controls</span><span>POS rPPG · IEEE TBME 2017</span>
+      <span>Community Forensics ViT · CVPR 2025</span><span>DINOv2 motion path · after ReStraV, NeurIPS 2025</span><span>C2PA content credentials</span>
+      <span>Gemini 3 Flash watches the clip</span><span>NVIDIA NIM + Gemini agents</span><span>Uploaded videos deleted after analysis</span>
+      <span>478 face landmarks per frame</span><span>24 skin patches + 4 background controls</span><span>POS rPPG · IEEE TBME 2017</span>
+      <span>Community Forensics ViT · CVPR 2025</span><span>DINOv2 motion path · after ReStraV, NeurIPS 2025</span><span>C2PA content credentials</span>
+      <span>Gemini 3 Flash watches the clip</span><span>NVIDIA NIM + Gemini agents</span><span>Uploaded videos deleted after analysis</span>
+    </div>
   </section>
 
-  <main id="app" hidden>
-    <section class="top">
-      <div class="player">
-        <video id="video" controls playsinline muted></video>
-        <button id="new" class="ghost">⟲ Analyse another video</button>
+  <!-- ============ FILM ============ -->
+  <section class="section" id="film">
+    <div class="wrap">
+      <div class="eyebrow" data-reveal>The film</div>
+      <h2 data-reveal>PulseProof in 35 seconds</h2>
+      <p class="sub" data-reveal>Rendered from HTML with HeyGen HyperFrames, using the same design system as this page.</p>
+      <div class="film" data-reveal>
+        <video id="film-video" src="/media/explainer.mp4" poster="/media/explainer-poster.jpg" playsinline muted loop preload="metadata"></video>
+        <button class="film-play" id="film-play" aria-label="Play the film"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
+        <div class="film-missing" id="film-missing" hidden>The film is rendering. Refresh in a few minutes.</div>
       </div>
-      <div class="side">
-        <div id="verdict" class="verdict pending">
-          <div class="v-label">Verdict</div>
-          <div class="v-main" id="v-main">Analysing…</div>
-          <div class="v-sub" id="v-sub">Models are running</div>
-          <div id="votes"></div>
+    </div>
+  </section>
+
+  <!-- ============ PROBLEM ============ -->
+  <section class="section soft" id="problem">
+    <div class="wrap">
+      <div class="eyebrow" data-reveal>The problem</div>
+      <h2 data-reveal>Looking is no longer enough</h2>
+      <p class="sub" data-reveal>Each existing way of checking a video has a blind spot. PulseProof combines signals that fail in different ways.</p>
+      <div class="cols3">
+        <article class="note" data-reveal>
+          <div class="note-ico">01</div>
+          <h3>Pixel detectors miss new generators</h3>
+          <p>They learn the artifacts of generators they were trained on. The newest video models leave few of those artifacts behind.</p>
+        </article>
+        <article class="note" data-reveal>
+          <div class="note-ico">02</div>
+          <h3>AI viewers say "looks natural"</h3>
+          <p>In our tests, vision-language models called a modern AI clip real because the dog and leash "obey gravity". An impression is not evidence.</p>
+        </article>
+        <article class="note" data-reveal>
+          <div class="note-ico">03</div>
+          <h3>People can't tell while scrolling</h3>
+          <p>A reel gets a second of attention. Nobody checks the lighting on the neck or counts blinks before they share it.</p>
+        </article>
+      </div>
+
+      <div class="case" data-reveal>
+        <div class="case-media"><img src="/media/case-dog.jpg" alt="Frame from an AI-generated video of a man walking a dog" loading="lazy" /></div>
+        <div class="case-body">
+          <div class="case-tag">Case file · AI-generated clip from X</div>
+          <h3>The dog video</h3>
+          <p>A man walks a dog down a driveway, filmed on what looks like a phone. Another detector we tried called it real. Gemini, on its own, called it real.</p>
+          <div class="case-row"><span class="k">PulseProof verdict</span><span class="stamp fake">FAKE</span></div>
+          <ul class="case-list" id="case-list">
+            <li><b>Measured physics</b> <span>3 of 5 checks failed: skull shape, facial motion, lighting</span></li>
+            <li><b>Gemini on its own</b> <span>"a genuine, unmanipulated recording"</span></li>
+            <li><b>Agents</b> <span>3 of 3 voted FAKE, citing the failed measurements</span></li>
+          </ul>
         </div>
-        <ol id="stages" class="stages"></ol>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <h2 class="section">The models</h2>
-    <section class="cards">
-      <article class="card" id="card-biology"><h3>🫀 Biology model</h3><div class="body muted">Waiting…</div></article>
-      <article class="card" id="card-physics"><h3>📐 Measured physics</h3><div class="body muted">Waiting…</div></article>
-      <article class="card" id="card-reasoner"><h3>🎥 Video physics reasoner</h3><div class="body muted">Waiting…</div></article>
-      <article class="card" id="card-visual"><h3>🧪 Pixel-artifact detector</h3><div class="body muted">Waiting…</div></article>
-      <article class="card" id="card-temporal"><h3>🧭 Temporal straightness</h3><div class="body muted">Waiting…</div></article>
-      <article class="card" id="card-provenance"><h3>🗂 Provenance</h3><div class="body muted">Waiting…</div></article>
-    </section>
+  <!-- ============ HOW IT WORKS (scrollytelling) ============ -->
+  <section class="section" id="how">
+    <div class="wrap">
+      <div class="eyebrow" data-reveal>How it works</div>
+      <h2 data-reveal>From upload to verdict, every step in the open</h2>
+    </div>
+    <div class="wrap story">
+      <div class="story-steps">
+        <div class="step" data-step="0"><div class="step-n">1</div><div><h3>Upload and prepare</h3><p>ffmpeg probes the file and takes the first 30 seconds. Nothing is kept: the video is deleted after the analysis.</p></div></div>
+        <div class="step" data-step="1"><div class="step-n">2</div><div><h3>Six models, in parallel</h3><p>Biology, measured physics, a Gemini video reasoner, a pixel-artifact detector, a DINOv2 motion path and a provenance scan all run at the same time. Their reports stream to the page as they finish.</p></div></div>
+        <div class="step" data-step="2"><div class="step-n">3</div><div><h3>Measurements vote first</h3><p>A fixed, weighted vote with no AI in it. Signals that are good at catching fakes but weak at clearing them get asymmetric weights. This vote is 60% of the verdict.</p></div></div>
+        <div class="step" data-step="3"><div class="step-n">4</div><div><h3>Three agents debate</h3><p>Dr. Pulse, Newton and Sherlock argue from the reports. Every claim must cite an evidence ID. They stop early if they agree; otherwise they rebut each other. Their vote is the other 40%.</p></div></div>
+        <div class="step" data-step="4"><div class="step-n">5</div><div><h3>Real needs proof</h3><p>A video can only be called REAL when a measurement actively supports it, such as a heartbeat found or every physics check normal. "Nothing suspicious" is not enough.</p></div></div>
+        <div class="step" data-step="5"><div class="step-n">6</div><div><h3>A verdict you can audit</h3><p>REAL, FAKE or INCONCLUSIVE, with each model's finding, each vote's weight and the full debate transcript.</p></div></div>
+      </div>
+      <div class="story-stage">
+        <div class="stage-card" id="stage">
+          <svg viewBox="0 0 420 520" id="pipe" aria-label="Pipeline diagram">
+            <defs>
+              <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+            </defs>
+            <g class="pn" data-node="0"><rect x="135" y="14" width="150" height="44" rx="10"/><text x="210" y="41">Upload · ffmpeg</text></g>
+            <path class="pl" data-node="1" d="M210 58V92"/>
+            <g class="pn" data-node="1">
+              <rect x="20" y="96" width="120" height="38" rx="9"/><text x="80" y="120">Biology</text>
+              <rect x="150" y="96" width="120" height="38" rx="9"/><text x="210" y="120">Physics</text>
+              <rect x="280" y="96" width="120" height="38" rx="9"/><text x="340" y="120">Reasoner</text>
+              <rect x="20" y="142" width="120" height="38" rx="9"/><text x="80" y="166">Pixel ViT</text>
+              <rect x="150" y="142" width="120" height="38" rx="9"/><text x="210" y="166">DINOv2</text>
+              <rect x="280" y="142" width="120" height="38" rx="9"/><text x="340" y="166">Provenance</text>
+            </g>
+            <path class="pl" data-node="2" d="M110 180V222"/>
+            <path class="pl" data-node="3" d="M310 180V222"/>
+            <g class="pn" data-node="2"><rect x="30" y="226" width="160" height="58" rx="10"/><text x="110" y="251">Measurement vote</text><text x="110" y="270" class="t-sub">deterministic · 60%</text></g>
+            <g class="pn" data-node="3"><rect x="230" y="226" width="160" height="58" rx="10"/><text x="310" y="251">Agent debate</text><text x="310" y="270" class="t-sub">3 agents · 40%</text></g>
+            <path class="pl" data-node="4" d="M110 284V330H210V352"/>
+            <path class="pl" data-node="4" d="M310 284V330H210"/>
+            <g class="pn" data-node="4"><rect x="110" y="356" width="200" height="50" rx="10"/><text x="210" y="377">Real-needs-proof gate</text><text x="210" y="395" class="t-sub">REAL support ≥ 0.4</text></g>
+            <path class="pl" data-node="5" d="M210 406V440"/>
+            <g class="pn verdict-node" data-node="5"><rect x="95" y="444" width="230" height="58" rx="12"/><text x="210" y="470" class="t-big">REAL · FAKE · INCONCLUSIVE</text><text x="210" y="490" class="t-sub">with every reason shown</text></g>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </section>
 
-    <h2 class="section">The debate</h2>
-    <section id="debate" class="debate">
-      <div id="panel" class="panel-agents"></div>
-      <div id="chat" class="chat"><p class="muted">The panel starts once all model reports are in.</p></div>
-      <details id="evidence"><summary>Evidence table the agents see</summary><pre id="evidence-table"></pre></details>
-    </section>
-  </main>
+  <!-- ============ MODELS ============ -->
+  <section class="section soft" id="models">
+    <div class="wrap">
+      <div class="eyebrow" data-reveal>The models</div>
+      <h2 data-reveal>Six independent witnesses</h2>
+      <p class="sub" data-reveal>Each model measures something different and fails in a different way. Pick one to see what it looks for.</p>
+      <div class="db" data-reveal>
+        <div class="db-list" id="db-list" role="tablist"></div>
+        <div class="db-detail" id="db-detail" role="tabpanel"></div>
+      </div>
+    </div>
+  </section>
 
-  <footer>PulseProof estimates whether a video shows a live person. It can be wrong; treat it as evidence, not proof.</footer>
-  <script type="module" src="/src/main.ts"></script>
+  <!-- ============ DEBATE ============ -->
+  <section class="section" id="debate">
+    <div class="wrap">
+      <div class="eyebrow" data-reveal>The debate</div>
+      <h2 data-reveal>Three experts argue. You read every word.</h2>
+      <p class="sub" data-reveal>Agents run on different model providers so they don't share the same blind spots. This is the transcript from a real run on the dog video, lightly shortened.</p>
+      <div class="debate" data-reveal>
+        <div class="agents">
+          <div class="agent" data-agent="pulse"><div class="av">DP</div><div><b>Dr. Pulse</b><span>Physiologist · biology report</span></div></div>
+          <div class="agent" data-agent="newton"><div class="av">N</div><div><b>Newton</b><span>Physicist · watches the video</span></div></div>
+          <div class="agent" data-agent="sherlock"><div class="av">S</div><div><b>Sherlock</b><span>Forensic skeptic · attacks weak claims</span></div></div>
+          <div class="rules">
+            <div class="rules-h">House rules</div>
+            <ul>
+              <li>Every claim cites an evidence ID</li>
+              <li>"Looks natural" and "handheld camera" are not evidence</li>
+              <li>Dismissing a failed measurement needs a specific reason</li>
+              <li>Uncited votes count half</li>
+            </ul>
+          </div>
+        </div>
+        <div class="chat-wrap">
+          <div class="chat-bar">
+            <span class="chat-round" id="chat-round">Round 1 · independent</span>
+            <button class="btn btn-line btn-sm" id="chat-replay">Replay debate</button>
+          </div>
+          <div class="chat" id="chat"></div>
+          <div class="tally" id="tally">
+            <div class="tally-row"><span>Panel vote</span><div class="tbar"><i id="tally-fake"></i></div><b id="tally-v">waiting</b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ VOTE CALCULATOR ============ -->
+  <section class="section soft" id="vote">
+    <div class="wrap">
+      <div class="eyebrow" data-reveal>The vote</div>
+      <h2 data-reveal>Try the verdict math yourself</h2>
+      <p class="sub" data-reveal>This is the exact rule the backend uses (<code>decide.py</code>). Set what each model found, move the panel slider, and watch the verdict.</p>
+      <div class="calc" data-reveal>
+        <div class="calc-inputs" id="calc-inputs"></div>
+        <div class="calc-out">
+          <div class="calc-panel">
+            <label for="panel">Agent panel score <span class="muted">(−1 all FAKE · +1 all REAL)</span></label>
+            <input type="range" id="panel" min="-1" max="1" step="0.05" value="0.6" />
+            <div class="calc-panel-v" id="panel-v">+0.60</div>
+          </div>
+          <div class="gauge">
+            <div class="gauge-scale"><span>FAKE</span><span>INCONCLUSIVE</span><span>REAL</span></div>
+            <div class="gauge-track"><div class="gauge-zone"></div><div class="gauge-needle" id="needle"></div></div>
+            <div class="gauge-ticks"><span>−1</span><span>−0.25</span><span>0</span><span>+0.25</span><span>+1</span></div>
+          </div>
+          <div class="calc-verdict" id="calc-verdict">INCONCLUSIVE</div>
+          <div class="calc-math" id="calc-math"></div>
+          <div class="calc-gate" id="calc-gate" hidden></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ EXTENSION ============ -->
+  <section class="section" id="extension">
+    <div class="wrap ext">
+      <div class="ext-copy">
+        <div class="eyebrow" data-reveal>Phase 2 · Browser extension</div>
+        <h2 data-reveal>The same check, while you scroll</h2>
+        <p class="sub left" data-reveal>The PulseProof extension watches the video that is playing on X, Instagram or YouTube, runs the full workflow on it, and marks AI video right in the feed.</p>
+        <ol class="ext-steps" data-reveal>
+          <li><b>Records 10 seconds</b> straight from the playing video element. No download, no link sharing.</li>
+          <li><b>Runs the full workflow</b> on the server: all models plus the agent debate.</li>
+          <li><b>Marks the post.</b> Red frame and banner for likely AI, a small green badge for real, grey when it can't tell. Click the banner for every reason.</li>
+          <li><b>Remembers verdicts</b>, so scrolling back is instant.</li>
+        </ol>
+        <p class="fine" data-reveal>It is cautious on purpose: a red frame on a real person is worse than a missed fake.</p>
+      </div>
+      <div class="phone-wrap" data-reveal>
+        <div class="phone">
+          <div class="phone-notch"></div>
+          <div class="feed" id="feed">
+            <div class="post" data-kind="real"><div class="post-head"><i></i><span>@news.clips</span></div><div class="post-media m1"><div class="ov"></div></div><div class="post-cap">Interview, real footage</div></div>
+            <div class="post" data-kind="fake"><div class="post-head"><i></i><span>@viral.clips</span></div><div class="post-media m2"><div class="ov"></div></div><div class="post-cap">This dog knows exactly where he's going</div></div>
+            <div class="post" data-kind="unsure"><div class="post-head"><i></i><span>@stock.footage</span></div><div class="post-media m3"><div class="ov"></div></div><div class="post-cap">Street scene, real footage</div></div>
+            <div class="post" data-kind="real"><div class="post-head"><i></i><span>@news.clips</span></div><div class="post-media m1"><div class="ov"></div></div><div class="post-cap">Interview, real footage</div></div>
+          </div>
+        </div>
+        <div class="phone-legend"><span class="lg fake"></span>Likely AI <span class="lg real"></span>No AI signs <span class="lg unsure"></span>Can't tell</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ RESULTS ============ -->
+  <section class="section soft" id="results">
+    <div class="wrap">
+      <div class="eyebrow" data-reveal>Results</div>
+      <h2 data-reveal>What it says on our test clips</h2>
+      <p class="sub" data-reveal>Full website workflow, current build. Times include the debate.</p>
+      <div class="table" data-reveal>
+        <div class="tr th"><span>Clip</span><span>Truth</span><span>PulseProof</span><span>Measurement votes</span><span>Time</span></div>
+        <div id="results-rows"></div>
+      </div>
+      <div class="honest" data-reveal>
+        <h3>What we don't claim</h3>
+        <ul>
+          <li><b>This is not an accuracy number.</b> Thresholds and vote weights were set on a handful of clips, and these are those clips. A held-out test on 30+ labelled AI and real phone videos is next.</li>
+          <li><b>Compression hurts the pulse.</b> Heavily compressed faces can lose the heartbeat signal, so a missing pulse alone can never turn a video red.</li>
+          <li><b>The DINOv2 motion path is shown but does not vote.</b> On compressed, low-motion clips it measured compression noise, not AI. It votes again once calibrated on real social-media video.</li>
+          <li><b>INCONCLUSIVE is a real answer.</b> When the evidence is weak, PulseProof says so instead of guessing.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STACK ============ -->
+  <section class="section" id="stack">
+    <div class="wrap">
+      <div class="eyebrow" data-reveal>Built with</div>
+      <div class="chips" data-reveal>
+        <span>MediaPipe Face Landmarker</span><span>POS rPPG</span><span>ONNX Runtime</span><span>Community Forensics ViT</span><span>DINOv2-small</span>
+        <span>Gemini 3 Flash</span><span>NVIDIA NIM</span><span>FastAPI · SSE</span><span>ffmpeg · ffprobe</span><span>C2PA</span><span>Vite · TypeScript</span><span>Chrome MV3</span><span>HeyGen HyperFrames</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CTA ============ -->
+  <section class="cta">
+    <canvas id="cta-wave" aria-hidden="true"></canvas>
+    <div class="wrap cta-in">
+      <h2>Bring a video. See the evidence.</h2>
+      <p>10–30 seconds, face visible. The first 30 seconds are analysed, and the file is deleted afterwards.</p>
+      <div class="hero-cta"><a class="btn btn-sky" href="/app.html">Open the analyser</a><a class="btn btn-ghost-w" href="#extension">Get the extension</a></div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="wrap foot-in">
+      <span class="brand small"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0a0a0a"/><path d="M5 17h6l2.5-6 4 12 3-9 1.5 3H27" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>PulseProof</span>
+      <span class="muted">PulseProof gives evidence, not proof. It can be wrong.</span>
+    </div>
+  </footer>
+
+  <script type="module" src="/src/landing.ts"></script>
 </body>
 </html>

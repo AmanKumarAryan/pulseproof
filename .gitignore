@@ -9,3 +9,10 @@ uploads/
 logs/
 backend/models/community_forensics_vit.onnx
 backend/models/dinov2_small.onnx
+
+# HyperFrames explainer (video/)
+video/node_modules/
+video/.hyperframes/
+video/renders/
+video/AGENTS.md
+video/CLAUDE.md

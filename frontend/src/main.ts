@@ -343,3 +343,5 @@ document.addEventListener("click", (e) => {
 });
 loadStatus();
 renderStages();
+
+export {};

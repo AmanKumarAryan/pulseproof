@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --white: #ffffff;
+        --black: #0a0a0a;
+        --ink: #111111;
+        --ink-inv: #fafafa;
+        --muted: #6b6b6b;
+        --line: #e5e5e5;
+        --sky: #0ea5e9;
+        --sky-light: #38bdf8;
+        --fake: #e5484d;
+        --real: #30a46c;
+        --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        --mono: "JetBrains Mono", monospace;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--white);
+      }
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        font-family: var(--font);
+        color: var(--ink);
+        background: var(--white);
+        -webkit-font-smoothing: antialiased;
+      }
+      .scene {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--white);
+      }
+      .scene.dark { background: var(--black); color: var(--ink-inv); }
+      .abs { position: absolute; }
+      .eyebrow {
+        font-size: 24px;
+        font-weight: 600;
+        color: var(--sky);
+        letter-spacing: 0;
+      }
+      .h2 {
+        font-size: 68px;
+        font-weight: 700;
+        letter-spacing: -0.035em;
+        line-height: 1.08;
+      }
+      .card {
+        background: var(--white);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+
+      /* ---------- Scene 1 / 7: title ---------- */
+      .title-wrap {
+        position: absolute;
+        left: 0;
+        width: 1920px;
+        text-align: center;
+      }
+      .wordmark {
+        font-size: 168px;
+        font-weight: 700;
+        letter-spacing: -0.055em;
+        line-height: 1;
+        color: var(--ink);
+      }
+      .wordmark .accent { color: var(--sky); }
+      .tagline {
+        margin-top: 34px;
+        font-size: 46px;
+        font-weight: 400;
+        letter-spacing: -0.02em;
+        color: var(--muted);
+      }
+      .pulse-svg { position: absolute; left: 0; width: 1920px; height: 200px; }
+
+      /* ---------- Feed card (scenes 2 + 6) ---------- */
+      .feed {
+        position: absolute;
+        width: 680px;
+        overflow: hidden;
+      }
+      .feed-head {
+        height: 84px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 0 24px;
+      }
+      .avatar {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        background: #f0f0f0;
+        border: 1px solid var(--line);
+      }
+      .handle { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+      .handle-sub { font-size: 18px; color: var(--muted); margin-top: 2px; }
+      .feed-video {
+        position: relative;
+        width: 680px;
+        height: 382px;
+        background: #161616;
+        overflow: hidden;
+      }
+      .feed-video svg { position: absolute; left: 0; top: 0; }
+      .feed-progress {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        height: 4px;
+        width: 0;
+        background: rgba(255, 255, 255, 0.8);
+      }
+      .feed-foot { height: 92px; padding: 24px; }
+      .skel { height: 12px; border-radius: 6px; background: #efefef; }
+      .banner {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 64px;
+        background: var(--fake);
+        color: #fff;
+        font-size: 26px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        display: flex;
+        align-items: center;
+        padding: 0 24px;
+        gap: 12px;
+      }
+      .red-frame {
+        position: absolute;
+        inset: -1px;
+        border: 4px solid var(--fake);
+        border-radius: 12px;
+        pointer-events: none;
+      }
+
+      /* ---------- Scene 2: meter ---------- */
+      .meter { position: absolute; width: 680px; height: 170px; padding: 26px 28px; }
+      .meter-label { font-size: 20px; color: var(--muted); font-weight: 500; }
+      .meter-track {
+        position: absolute;
+        left: 28px;
+        right: 28px;
+        top: 96px;
+        height: 1px;
+        background: var(--line);
+      }
+      .tick { position: absolute; top: -6px; width: 1px; height: 13px; background: #cfcfcf; }
+      .meter-ends {
+        position: absolute;
+        left: 28px;
+        right: 28px;
+        top: 118px;
+        display: flex;
+        justify-content: space-between;
+        font-size: 18px;
+        color: var(--muted);
+      }
+      .needle {
+        position: absolute;
+        top: 80px;
+        width: 3px;
+        height: 33px;
+        margin-left: -1.5px;
+        border-radius: 2px;
+        background: var(--ink);
+      }
+      .reading {
+        position: absolute;
+        right: 28px;
+        top: 22px;
+        font-size: 30px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+
+      /* ---------- Scene 3: biology ---------- */
+      .state-pill {
+        position: absolute;
+        height: 52px;
+        padding: 0 22px;
+        border: 1px solid #2a2a2a;
+        border-radius: 26px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 22px;
+        font-weight: 500;
+        color: var(--ink-inv);
+        white-space: nowrap;
+      }
+      .state-pill .dot { width: 10px; height: 10px; border-radius: 50%; }
+      .trace-label {
+        position: absolute;
+        font-size: 18px;
+        color: #8a8a8a;
+        font-family: var(--mono);
+      }
+      .bio-caption {
+        position: absolute;
+        left: 330px;
+        width: 1500px;
+        text-align: left;
+        font-size: 44px;
+        font-weight: 600;
+        letter-spacing: -0.025em;
+        color: var(--ink-inv);
+      }
+      .bio-caption .soft { color: #a3a3a3; font-weight: 500; }
+
+      /* ---------- Scene 4: models ---------- */
+      .model {
+        position: absolute;
+        width: 500px;
+        height: 214px;
+        padding: 30px 32px;
+      }
+      .model .idx { font-family: var(--mono); font-size: 18px; color: #9a9a9a; }
+      .model .name {
+        margin-top: 18px;
+        font-size: 34px;
+        font-weight: 600;
+        letter-spacing: -0.025em;
+      }
+      .model .sub { margin-top: 8px; font-size: 21px; color: var(--muted); }
+      .model .track {
+        position: absolute;
+        left: 32px;
+        right: 32px;
+        bottom: 30px;
+        height: 2px;
+        background: var(--line);
+        border-radius: 1px;
+        overflow: hidden;
+      }
+      .model .fill { width: 100%; height: 2px; background: var(--sky); transform-origin: 0 50%; transform: scaleX(0); }
+      .model .done {
+        position: absolute;
+        right: 32px;
+        top: 28px;
+        font-size: 18px;
+        font-weight: 500;
+        color: var(--sky);
+      }
+
+      /* ---------- Scene 5: debate ---------- */
+      .msg { position: absolute; left: 160px; display: flex; gap: 22px; align-items: flex-start; }
+      .msg .ava {
+        flex: none;
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        border: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        color: var(--ink);
+        background: #fafafa;
+      }
+      .msg .who { font-size: 21px; color: var(--muted); margin: 2px 0 10px 2px; }
+      .msg .who b { color: var(--ink); font-weight: 600; }
+      .bubble {
+        padding: 20px 28px;
+        font-size: 34px;
+        font-weight: 500;
+        letter-spacing: -0.02em;
+        white-space: nowrap;
+      }
+      .vote { position: absolute; left: 160px; width: 1600px; }
+      .vote-label { font-size: 21px; color: var(--muted); margin-bottom: 16px; }
+      .vote-bar {
+        position: relative;
+        height: 64px;
+        border-radius: 10px;
+        overflow: hidden;
+        background: #f4f4f4;
+      }
+      .seg {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        display: flex;
+        align-items: center;
+        padding: 0 24px;
+        font-size: 24px;
+        font-weight: 600;
+        color: #fff;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+
+      /* ---------- Scene 6: verdict ---------- */
+      .stamp {
+        position: absolute;
+        width: 640px;
+        height: 330px;
+        border: 4px solid var(--fake);
+        border-radius: 12px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        color: var(--fake);
+      }
+      .stamp .big {
+        font-size: 196px;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        line-height: 1;
+      }
+      .stamp .small {
+        margin-top: 8px;
+        font-size: 22px;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+      .ext-line {
+        position: absolute;
+        width: 640px;
+        font-size: 27px;
+        line-height: 1.4;
+        color: var(--muted);
+        letter-spacing: -0.01em;
+      }
+      .ext-line b { color: var(--ink); font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="35" data-width="1920" data-height="1080">
+
+      <!-- ===================== Scene 1: title (0-4 s) ===================== -->
+      <section id="s1" class="scene clip" data-start="0" data-duration="4" data-track-index="0">
+        <div class="title-wrap" style="top: 300px">
+          <div class="wordmark" id="s1-title">Pulse<span class="accent">Proof</span></div>
+          <div class="tagline" id="s1-tag">Does this face have a heartbeat?</div>
+        </div>
+        <svg class="pulse-svg" style="top: 700px" viewBox="0 0 1920 200">
+          <line x1="0" y1="130" x2="1920" y2="130" stroke="#e5e5e5" stroke-width="1" />
+          <path id="s1-pulse" fill="none" stroke="#0ea5e9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+        </svg>
+      </section>
+
+      <!-- ===================== Scene 2: the problem (4-9 s) ===================== -->
+      <section id="s2" class="scene clip" data-start="4" data-duration="5" data-track-index="0">
+        <div class="abs" style="left: 160px; top: 330px; width: 740px">
+          <div class="eyebrow" id="s2-eyebrow">The problem</div>
+          <div class="h2" style="margin-top: 26px">
+            <div id="s2-l1">New AI video models</div>
+            <div id="s2-l2">fool people and</div>
+            <div id="s2-l3">most detectors.</div>
+          </div>
+        </div>
+
+        <div class="feed card" id="s2-feed" style="left: 1080px; top: 130px">
+          <div class="feed-head">
+            <div class="avatar"></div>
+            <div>
+              <div class="handle">@daily.clips</div>
+              <div class="handle-sub">Suggested for you</div>
+            </div>
+          </div>
+          <div class="feed-video">
+            <svg width="680" height="382" viewBox="0 0 680 382" id="s2-person">
+              <ellipse cx="340" cy="178" rx="78" ry="98" fill="none" stroke="#5a5a5a" stroke-width="2" />
+              <path d="M200 382 C 210 300, 270 282, 340 282 C 410 282, 470 300, 480 382" fill="none" stroke="#5a5a5a" stroke-width="2" />
+            </svg>
+            <div class="feed-progress" id="s2-progress"></div>
+          </div>
+          <div class="feed-foot">
+            <div class="skel" style="width: 62%"></div>
+            <div class="skel" style="width: 38%; margin-top: 14px"></div>
+          </div>
+        </div>
+
+        <div class="meter card" id="s2-meter" style="left: 1080px; top: 742px">
+          <div class="meter-label">Pixel detector</div>
+          <div class="reading" id="s2-reading">looks real</div>
+          <div class="meter-track">
+            <div class="tick" style="left: 0"></div>
+            <div class="tick" style="left: 25%"></div>
+            <div class="tick" style="left: 50%"></div>
+            <div class="tick" style="left: 75%"></div>
+            <div class="tick" style="left: 100%"></div>
+          </div>
+          <div class="needle" id="s2-needle" style="left: 340px"></div>
+          <div class="meter-ends"><span>Real</span><span>Fake</span></div>
+        </div>
+      </section>
+
+      <!-- ===================== Scene 3: biology (9-15 s) ===================== -->
+      <section id="s3" class="scene dark clip" data-start="9" data-duration="6" data-track-index="0">
+        <svg class="abs" style="left: 220px; top: 150px" width="640" height="680" viewBox="0 0 640 680" id="s3-face">
+          <ellipse cx="320" cy="330" rx="220" ry="290" fill="none" stroke="#3a3a3a" stroke-width="2" />
+          <path d="M215 268 q 35 -18 70 0" fill="none" stroke="#3a3a3a" stroke-width="2" stroke-linecap="round" />
+          <path d="M355 268 q 35 -18 70 0" fill="none" stroke="#3a3a3a" stroke-width="2" stroke-linecap="round" />
+          <path d="M320 300 L 308 400 Q 320 410 334 402" fill="none" stroke="#3a3a3a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M262 478 Q 320 508 378 478" fill="none" stroke="#3a3a3a" stroke-width="2" stroke-linecap="round" />
+          <g id="s3-dots"></g>
+        </svg>
+
+        <div class="state-pill" id="s3-pill-real" style="left: 1010px; top: 160px">
+          <span class="dot" style="background: var(--real)"></span>Real face <span style="color:#8a8a8a">· in phase</span>
+        </div>
+        <div class="state-pill" id="s3-pill-ai" style="left: 1010px; top: 160px; opacity: 0">
+          <span class="dot" style="background: var(--fake)"></span>AI face <span style="color:#8a8a8a">· out of phase</span>
+        </div>
+
+        <svg class="abs" style="left: 1010px; top: 250px" width="740" height="540" viewBox="0 0 740 540" id="s3-traces"></svg>
+        <div class="trace-label" style="left: 1010px; top: 800px">pulse signal per skin patch, last 4 s</div>
+
+        <div class="bio-caption" style="top: 900px">
+          <span id="s3-c1">Real skin flushes with every heartbeat.</span>
+          <span id="s3-c2" class="soft">In sync.</span>
+          <span id="s3-c3">AI faces don’t.</span>
+        </div>
+      </section>
+
+      <!-- ===================== Scene 4: six models (15-21 s) ===================== -->
+      <section id="s4" class="scene clip" data-start="15" data-duration="6" data-track-index="0">
+        <div class="abs" style="left: 180px; top: 130px">
+          <div class="eyebrow" id="s4-eyebrow">One upload</div>
+          <div class="h2" id="s4-title" style="margin-top: 20px">Six models run in parallel.</div>
+        </div>
+        <div id="s4-grid"></div>
+      </section>
+
+      <!-- ===================== Scene 5: agent debate (21-28 s) ===================== -->
+      <section id="s5" class="scene clip" data-start="21" data-duration="7" data-track-index="0">
+        <div class="abs" style="left: 160px; top: 110px">
+          <div class="eyebrow" id="s5-eyebrow">Agent debate</div>
+          <div class="h2" id="s5-title" style="margin-top: 20px">Three experts argue the evidence.</div>
+        </div>
+
+        <div class="msg" id="s5-m1" style="top: 330px">
+          <div class="ava">DP</div>
+          <div>
+            <div class="who"><b>Dr. Pulse</b> · physiologist</div>
+            <div class="bubble card">No coherent pulse across 24 patches.</div>
+          </div>
+        </div>
+        <div class="msg" id="s5-m2" style="top: 500px">
+          <div class="ava">N</div>
+          <div>
+            <div class="who"><b>Newton</b> · physicist</div>
+            <div class="bubble card">3 physics checks failed.</div>
+          </div>
+        </div>
+        <div class="msg" id="s5-m3" style="top: 670px">
+          <div class="ava">S</div>
+          <div>
+            <div class="who"><b>Sherlock</b> · forensic skeptic</div>
+            <div class="bubble card">“Looks natural” is not evidence.</div>
+          </div>
+        </div>
+
+        <div class="vote" id="s5-vote" style="top: 862px">
+          <div class="vote-label">Final score</div>
+          <div class="vote-bar">
+            <div class="seg" id="s5-seg-a" style="left: 0; width: 960px; background: var(--ink)">Measurements 60%</div>
+            <div class="seg" id="s5-seg-b" style="left: 960px; width: 640px; background: var(--sky)">Agents 40%</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== Scene 6: verdict (28-32 s) ===================== -->
+      <section id="s6" class="scene clip" data-start="28" data-duration="4" data-track-index="0">
+        <div class="feed card" id="s6-feed" style="left: 200px; top: 252px">
+          <div class="feed-head">
+            <div class="avatar"></div>
+            <div>
+              <div class="handle">@daily.clips</div>
+              <div class="handle-sub">Suggested for you</div>
+            </div>
+          </div>
+          <div class="feed-video">
+            <svg width="680" height="382" viewBox="0 0 680 382">
+              <ellipse cx="340" cy="178" rx="78" ry="98" fill="none" stroke="#5a5a5a" stroke-width="2" />
+              <path d="M200 382 C 210 300, 270 282, 340 282 C 410 282, 470 300, 480 382" fill="none" stroke="#5a5a5a" stroke-width="2" />
+            </svg>
+            <div class="feed-progress" style="width: 62%"></div>
+            <div class="banner" id="s6-banner">Likely AI-generated</div>
+          </div>
+          <div class="feed-foot">
+            <div class="skel" style="width: 62%"></div>
+            <div class="skel" style="width: 38%; margin-top: 14px"></div>
+          </div>
+          <div class="red-frame" id="s6-frame"></div>
+        </div>
+
+        <div class="stamp" id="s6-stamp" style="left: 1080px; top: 252px">
+          <div class="big">FAKE</div>
+          <div class="small">Verdict</div>
+        </div>
+        <div class="ext-line" id="s6-ext" style="left: 1080px; top: 640px">
+          <b>Also works while you scroll:</b> browser extension for X, Instagram, YouTube.
+        </div>
+      </section>
+
+      <!-- ===================== Scene 7: end card (32-35 s) ===================== -->
+      <section id="s7" class="scene clip" data-start="32" data-duration="3" data-track-index="0">
+        <div class="title-wrap" style="top: 330px">
+          <div class="wordmark" id="s7-title" style="font-size: 150px">Pulse<span class="accent">Proof</span></div>
+          <div class="tagline" id="s7-tag" style="color: var(--ink); font-weight: 500">Evidence, not guesses.</div>
+        </div>
+        <svg class="pulse-svg" style="top: 720px" viewBox="0 0 1920 200">
+          <path id="s7-pulse" fill="none" stroke="#0ea5e9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+        </svg>
+      </section>
+    </div>
+
+    <script>
+      // ---------- deterministic helpers ----------
+      const TAU = Math.PI * 2;
+      function seeded(seed) {
+        let s = seed >>> 0;
+        return () => {
+          s = (s * 1664525 + 1013904223) >>> 0;
+          return s / 4294967296;
+        };
+      }
+      // One heartbeat as seen in a PPG/rPPG trace: systolic peak + dicrotic wave. p in [0,1).
+      function beat(p) {
+        p = p - Math.floor(p);
+        return Math.exp(-Math.pow((p - 0.2) / 0.075, 2)) + 0.42 * Math.exp(-Math.pow((p - 0.47) / 0.1, 2));
+      }
+      function pulsePath(width, baseY, amp, period, startX) {
+        let d = "";
+        for (let x = 0; x <= width; x += 4) {
+          const env = Math.pow(Math.sin(Math.PI * (x / width)), 0.6);
+          const y = baseY - amp * env * beat((x - startX) / period);
+          d += (x === 0 ? "M" : "L") + x + " " + y.toFixed(2) + " ";
+        }
+        return d;
+      }
+
+      // ---------- Scene 1 + 7 pulse lines ----------
+      const p1 = document.getElementById("s1-pulse");
+      p1.setAttribute("d", pulsePath(1920, 130, 105, 320, 60));
+      const p7 = document.getElementById("s7-pulse");
+      p7.setAttribute("d", pulsePath(1920, 120, 80, 320, 60));
+      const len1 = p1.getTotalLength();
+      const len7 = p7.getTotalLength();
+      p1.style.strokeDasharray = len1;
+      p1.style.strokeDashoffset = len1;
+      p7.style.strokeDasharray = len7;
+      p7.style.strokeDashoffset = len7;
+
+      // ---------- Scene 3: 24 skin patches (forehead 8, cheeks 6 + 6, nose 2, chin 2) ----------
+      const patches = [];
+      const fore = [[214, 150], [276, 138], [364, 138], [426, 150], [234, 200], [292, 190], [348, 190], [406, 200]];
+      const cheekL = [[160, 330], [212, 318], [150, 390], [204, 380], [176, 450], [226, 440]];
+      const cheekR = cheekL.map(([x, y]) => [640 - x, y]);
+      const nose = [[320, 340], [320, 378]];
+      const chin = [[290, 570], [350, 570]];
+      [...fore, ...cheekL, ...cheekR, ...nose, ...chin].forEach((p) => patches.push(p));
+      const dotsG = document.getElementById("s3-dots");
+      const NS = "http://www.w3.org/2000/svg";
+      const rnd = seeded(7);
+      const dotEls = patches.map(([x, y]) => {
+        const halo = document.createElementNS(NS, "circle");
+        halo.setAttribute("cx", x);
+        halo.setAttribute("cy", y);
+        halo.setAttribute("r", 20);
+        halo.setAttribute("fill", "#38bdf8");
+        dotsG.appendChild(halo);
+        const c = document.createElementNS(NS, "circle");
+        c.setAttribute("cx", x);
+        c.setAttribute("cy", y);
+        c.setAttribute("r", 8);
+        c.setAttribute("fill", "#38bdf8");
+        dotsG.appendChild(c);
+        return { halo, c, phase: rnd(), fmul: 0.7 + rnd() * 0.75 };
+      });
+
+      const TRACES = [
+        { label: "forehead L", i: 1 },
+        { label: "forehead R", i: 6 },
+        { label: "left cheek", i: 9 },
+        { label: "right cheek", i: 15 },
+        { label: "nose", i: 20 },
+        { label: "chin", i: 23 },
+      ];
+      const traceSvg = document.getElementById("s3-traces");
+      const traceEls = TRACES.map((tr, k) => {
+        const y0 = k * 90;
+        const base = document.createElementNS(NS, "line");
+        base.setAttribute("x1", 150);
+        base.setAttribute("x2", 740);
+        base.setAttribute("y1", y0 + 62);
+        base.setAttribute("y2", y0 + 62);
+        base.setAttribute("stroke", "#222");
+        base.setAttribute("stroke-width", 1);
+        traceSvg.appendChild(base);
+        const t = document.createElementNS(NS, "text");
+        t.setAttribute("x", 0);
+        t.setAttribute("y", y0 + 56);
+        t.setAttribute("fill", "#8a8a8a");
+        t.setAttribute("font-size", 18);
+        t.setAttribute("font-family", "JetBrains Mono, monospace");
+        t.textContent = tr.label;
+        traceSvg.appendChild(t);
+        const path = document.createElementNS(NS, "path");
+        path.setAttribute("fill", "none");
+        path.setAttribute("stroke", "#38bdf8");
+        path.setAttribute("stroke-width", 2.5);
+        path.setAttribute("stroke-linejoin", "round");
+        traceSvg.appendChild(path);
+        return { path, y0, d: dotEls[tr.i] };
+      });
+
+      const HR = 1.2; // Hz, 72 bpm
+      const bio = { t: 0, chaos: 0 };
+      function dotPhase(d, t, chaos) {
+        // phase of the heartbeat at time t for one patch
+        return HR * t * (1 + chaos * (d.fmul - 1)) + chaos * d.phase;
+      }
+      function noise(d, t) {
+        return 0.35 * Math.sin(TAU * (2.3 * d.fmul) * t + d.phase * 9) + 0.25 * Math.sin(TAU * 0.6 * t + d.phase * 4);
+      }
+      function renderBio() {
+        const { t, chaos } = bio;
+        dotEls.forEach((d) => {
+          const v = Math.max(0, Math.min(1, beat(dotPhase(d, t, chaos)) * (1 - 0.3 * chaos) + chaos * 0.25 * (noise(d, t) + 0.5)));
+          d.c.setAttribute("opacity", (0.35 + 0.65 * v).toFixed(3));
+          d.c.setAttribute("r", (7 + 3 * v).toFixed(2));
+          d.halo.setAttribute("opacity", (0.22 * v).toFixed(3));
+          d.halo.setAttribute("r", (12 + 12 * v).toFixed(2));
+        });
+        traceEls.forEach((tr) => {
+          let s = "";
+          const W = 590;
+          for (let x = 0; x <= W; x += 4) {
+            const tt = t - (1 - x / W) * 4; // 4 s window, newest on the right
+            const v = beat(dotPhase(tr.d, tt, chaos)) * (1 - 0.35 * chaos) + chaos * 0.3 * noise(tr.d, tt);
+            const y = tr.y0 + 62 - 52 * v;
+            s += (x === 0 ? "M" : "L") + (150 + x) + " " + y.toFixed(2) + " ";
+          }
+          tr.path.setAttribute("d", s);
+        });
+      }
+      renderBio();
+
+      // ---------- Scene 4: model grid ----------
+      const MODELS = [
+        ["01", "Biology", "rPPG pulse in 24 skin patches", 2.6],
+        ["02", "Measured physics", "Rigid head, blinks, jitter, light", 1.9],
+        ["03", "Gemini video reasoner", "Watches for physical impossibilities", 3.4],
+        ["04", "Pixel-artifact ViT", "Community Forensics, 4,803 generators", 2.2],
+        ["05", "DINOv2 motion path", "How straight the feature path runs", 2.9],
+        ["06", "Provenance", "C2PA credentials and generator tags", 1.4],
+      ];
+      const grid = document.getElementById("s4-grid");
+      MODELS.forEach(([idx, name, sub], i) => {
+        const col = i % 3;
+        const row = Math.floor(i / 3);
+        const el = document.createElement("div");
+        el.className = "model card";
+        el.id = "s4-card-" + i;
+        el.style.left = 180 + col * 530 + "px";
+        el.style.top = 360 + row * 244 + "px";
+        el.innerHTML =
+          '<div class="idx">' + idx + "</div>" +
+          '<div class="done" id="s4-done-' + i + '">done</div>' +
+          '<div class="name">' + name + "</div>" +
+          '<div class="sub">' + sub + "</div>" +
+          '<div class="track"><div class="fill" id="s4-fill-' + i + '"></div></div>';
+        grid.appendChild(el);
+      });
+
+      // ---------- timeline ----------
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+      const ease = "power3.out";
+      const fadeOut = (sel, at) => tl.to(sel, { opacity: 0, duration: 0.35, ease: "power2.in" }, at);
+
+      // Scene 1
+      tl.fromTo("#s1-title", { opacity: 0, y: 28 }, { opacity: 1, y: 0, duration: 0.9, ease }, 0.15);
+      tl.fromTo("#s1-tag", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.8, ease }, 0.55);
+      tl.to(p1, { strokeDashoffset: 0, duration: 2.6, ease: "power1.inOut" }, 0.5);
+      fadeOut("#s1 > *", 3.6);
+
+      // Scene 2 (4-9)
+      tl.fromTo("#s2-eyebrow", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease }, 4.15);
+      tl.fromTo(["#s2-l1", "#s2-l2", "#s2-l3"], { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.7, ease, stagger: 0.14 }, 4.3);
+      tl.fromTo("#s2-feed", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.8, ease }, 4.45);
+      tl.fromTo("#s2-progress", { width: 0 }, { width: 680, duration: 4.4, ease: "none" }, 4.6);
+      tl.fromTo("#s2-person", { scale: 1, transformOrigin: "50% 60%" }, { scale: 1.06, duration: 4.4, ease: "sine.inOut" }, 4.6);
+      tl.fromTo("#s2-meter", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.7, ease }, 5.4);
+      tl.fromTo("#s2-needle", { x: 220 }, { x: -228, duration: 1.3, ease: "power2.inOut" }, 5.9);
+      tl.fromTo("#s2-reading", { opacity: 0, x: 10 }, { opacity: 1, x: 0, duration: 0.5, ease }, 7.0);
+      fadeOut("#s2 > *", 8.6);
+
+      // Scene 3 (9-15)
+      tl.fromTo("#s3-face", { opacity: 0, scale: 0.97, transformOrigin: "50% 50%" }, { opacity: 1, scale: 1, duration: 0.8, ease }, 9.05);
+      tl.fromTo("#s3-pill-real", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.5, ease }, 9.3);
+      tl.fromTo("#s3-traces", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power1.out" }, 9.4);
+      tl.fromTo(".trace-label", { opacity: 0 }, { opacity: 1, duration: 0.6 }, 9.6);
+      tl.fromTo("#s3-c1", { opacity: 0 }, { opacity: 1, duration: 0.6 }, 9.7);
+      tl.fromTo("#s3-c2", { opacity: 0 }, { opacity: 1, duration: 0.6 }, 10.6);
+      tl.fromTo("#s3-c3", { opacity: 0 }, { opacity: 1, duration: 0.6 }, 12.6);
+      tl.fromTo(bio, { t: 0 }, { t: 6, duration: 6, ease: "none", onUpdate: renderBio }, 9);
+      tl.fromTo(bio, { chaos: 0 }, { chaos: 1, duration: 0.9, ease: "power2.inOut", onUpdate: renderBio, immediateRender: false }, 12.1);
+      tl.to("#s3-pill-real", { opacity: 0, duration: 0.3 }, 12.1);
+      tl.fromTo("#s3-pill-ai", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.45, ease }, 12.35);
+      fadeOut("#s3 > *", 14.6);
+
+      // Scene 4 (15-21)
+      tl.fromTo("#s4-eyebrow", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease }, 15.1);
+      tl.fromTo("#s4-title", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.7, ease }, 15.2);
+      MODELS.forEach((m, i) => {
+        const at = 15.5 + i * 0.12;
+        tl.fromTo("#s4-card-" + i, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.65, ease }, at);
+        tl.fromTo("#s4-fill-" + i, { scaleX: 0 }, { scaleX: 1, duration: m[3], ease: "power1.inOut" }, 16.2);
+        tl.fromTo("#s4-done-" + i, { opacity: 0 }, { opacity: 1, duration: 0.3 }, 16.2 + m[3]);
+      });
+      fadeOut("#s4 > *", 20.6);
+
+      // Scene 5 (21-28)
+      tl.fromTo("#s5-eyebrow", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease }, 21.1);
+      tl.fromTo("#s5-title", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.7, ease }, 21.2);
+      ["#s5-m1", "#s5-m2", "#s5-m3"].forEach((sel, i) => {
+        tl.fromTo(sel, { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.65, ease }, 21.9 + i * 1.05);
+      });
+      tl.fromTo("#s5-vote", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease }, 25.2);
+      tl.fromTo("#s5-seg-a", { width: 0 }, { width: 960, duration: 0.9, ease: "power2.inOut" }, 25.5);
+      tl.fromTo("#s5-seg-b", { width: 0 }, { width: 640, duration: 0.7, ease: "power2.inOut" }, 26.3);
+      fadeOut("#s5 > *", 27.6);
+
+      // Scene 6 (28-32)
+      tl.fromTo("#s6-feed", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.6, ease }, 28.05);
+      tl.fromTo("#s6-frame", { opacity: 0 }, { opacity: 1, duration: 0.35 }, 28.7);
+      tl.fromTo("#s6-banner", { yPercent: 100 }, { yPercent: 0, duration: 0.5, ease }, 28.75);
+      tl.fromTo("#s6-stamp", { opacity: 0, scale: 1.25, rotation: -6 }, { opacity: 1, scale: 1, rotation: -2, duration: 0.45, ease: "power4.out" }, 28.9);
+      tl.fromTo("#s6-ext", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.6, ease }, 29.8);
+      fadeOut("#s6 > *", 31.6);
+
+      // Scene 7 (32-35)
+      tl.fromTo("#s7-title", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.8, ease }, 32.1);
+      tl.fromTo("#s7-tag", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.7, ease }, 32.45);
+      tl.to(p7, { strokeDashoffset: 0, duration: 2.0, ease: "power1.inOut" }, 32.4);
+      tl.to({}, { duration: 0.01 }, 34.99);
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>
