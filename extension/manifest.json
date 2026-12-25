@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PulseProof: AI video detector",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Flags AI-generated videos while you scroll X, Instagram and YouTube, using heartbeat, physics and an AI expert debate.",
   "permissions": ["storage"],
   "host_permissions": [

@@ -37,7 +37,8 @@ async function setBase(v) {
     if (!ok) return;
   }
   await chrome.storage.sync.set({ apiBase: v });
-  load();
+  $("ver").textContent = chrome.runtime.getManifest().version;
+load();
 }
 
 $("seg").addEventListener("click", (e) => {
@@ -51,4 +52,5 @@ $("apiBase").addEventListener("change", (e) => setBase(e.target.value));
 $("enabled").addEventListener("change", (e) => chrome.storage.sync.set({ enabled: e.target.checked }));
 $("showReal").addEventListener("change", (e) => chrome.storage.sync.set({ showReal: e.target.checked }));
 $("clear").addEventListener("click", async () => { await chrome.storage.local.remove("pp_results"); $("clear").textContent = "Forgotten. Reload the page to rescan."; });
+$("ver").textContent = chrome.runtime.getManifest().version;
 load();

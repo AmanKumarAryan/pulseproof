@@ -84,6 +84,9 @@ async def gemini(prompt: str, *, video: bytes | None = None, images: list[bytes]
             except httpx.TimeoutException:
                 errors.append(f"{m}: timeout")
                 continue
+            except httpx.TransportError as e:  # DNS / connection failure: try the next model, never crash the job
+                errors.append(f"{m}: network error ({type(e).__name__})")
+                continue
             if r.status_code in RETRYABLE:
                 errors.append(f"{m}: HTTP {r.status_code}")
                 continue
@@ -98,7 +101,7 @@ async def gemini(prompt: str, *, video: bytes | None = None, images: list[bytes]
             text = "".join(p.get("text", "") for p in cparts if not p.get("thought"))
             thinking = "".join(p.get("text", "") for p in cparts if p.get("thought"))
             return Reply(text, thinking, m, int((time.monotonic() - t0) * 1000))
-    raise LLMError("All Gemini models busy or out of quota: " + "; ".join(errors))
+    raise LLMError("All Gemini models failed (busy, out of quota or unreachable): " + "; ".join(errors))
 
 
 async def nvidia(model: str, system: str, prompt: str, *, max_tokens: int = 1500, timeout: float | None = None) -> Reply:
@@ -108,8 +111,11 @@ async def nvidia(model: str, system: str, prompt: str, *, max_tokens: int = 1500
     body = {"model": model, "max_tokens": max_tokens, "temperature": 0.4,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]}
     t0 = time.monotonic()
-    async with httpx.AsyncClient(timeout=timeout or config.AGENT_TIMEOUT) as c:
-        r = await c.post(f"{config.NVIDIA_BASE}/chat/completions", json=body, headers={"Authorization": f"Bearer {key}"})
+    try:
+        async with httpx.AsyncClient(timeout=timeout or config.AGENT_TIMEOUT) as c:
+            r = await c.post(f"{config.NVIDIA_BASE}/chat/completions", json=body, headers={"Authorization": f"Bearer {key}"})
+    except httpx.HTTPError as e:
+        raise LLMError(f"NVIDIA network error ({type(e).__name__})") from e
     if r.status_code != 200:
         raise LLMError(f"NVIDIA HTTP {r.status_code}: {r.text[:300]}")
     msg = r.json()["choices"][0]["message"]

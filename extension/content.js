@@ -274,6 +274,12 @@
     } catch (e) {
       st.status = "error";
       st.error = String(e.message).slice(0, 70);
+      // Network blips and timeouts are usually temporary: try this video once more.
+      if (!st.retried) {
+        st.retried = true;
+        st.error += " · retrying in 15 s";
+        setTimeout(() => { if (st.status === "error") { st.status = "idle"; render(st); } }, 15000);
+      }
     } finally {
       clearInterval(tick);
       pending -= 1;
@@ -303,7 +309,7 @@
     // Shorts/Reels reuse one <video> element and swap the source: re-check when the key changes.
     for (const st of states.values()) {
       if (["done", "blocked", "error"].includes(st.status) && st.key && videoKey(st.v) !== st.key) {
-        Object.assign(st, { status: "idle", result: null, key: null, openDetails: false });
+        Object.assign(st, { status: "idle", result: null, key: null, openDetails: false, retried: false });
         render(st);
       }
     }

@@ -9,6 +9,7 @@ Runs one analysis and emits progress events. Models run in parallel.
 from __future__ import annotations
 
 import asyncio
+import logging
 import tempfile
 import time
 from collections.abc import Callable
@@ -16,6 +17,8 @@ from pathlib import Path
 
 from . import agents, bio, config, decide, physics, provenance, reasoner, temporal, visual
 from .tracking import track_video
+
+log = logging.getLogger("pulseproof")
 
 
 def _clean(obj):
@@ -50,6 +53,13 @@ async def run(video_path: Path, emit: Callable[[dict], None], *, debate: bool = 
         except asyncio.TimeoutError:
             emit({"type": "report", "kind": kind, "data": fallback, "ms": int((time.monotonic() - t0) * 1000)})
             return fallback
+        except Exception as e:  # one model failing (network, bad input) must not take down the whole analysis
+            log.exception("%s failed", kind)
+            if fallback is None:
+                return None
+            fb = {**fallback, "summary": f"{kind} failed: {type(e).__name__}: {str(e)[:160]}"}
+            emit({"type": "report", "kind": kind, "data": fb, "ms": int((time.monotonic() - t0) * 1000)})
+            return fb
 
     with tempfile.TemporaryDirectory(prefix="pulseproof-") as tmp:
         review = Path(tmp) / "review.mp4"
