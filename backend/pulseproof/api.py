@@ -36,14 +36,13 @@ def _warmup() -> None:
 @app.on_event("startup")
 async def _warm():
     await asyncio.to_thread(_warmup)
-SCAN_BUDGET_S = float(__import__("os").environ.get("SCAN_BUDGET_S", "18"))
 
 
 @app.post("/api/scan")
 async def scan(file: UploadFile, key: str = Form(""), platform: str = Form("web")):
     """
-    Extension endpoint: a ~10 s clip recorded from the playing video. Runs every model except the
-    debate, with a hard time budget, and returns one JSON verdict.
+    Extension endpoint: a ~10 s clip recorded from the playing video. Runs the full website workflow
+    (all models + agent debate) and returns one JSON verdict with the debate transcript.
     """
     key = key[:300]
     if key and key in SCAN_CACHE:
@@ -70,8 +69,14 @@ async def scan(file: UploadFile, key: str = Form(""), platform: str = Form("web"
         if await proc.wait() != 0 or not mp4.exists():
             raise HTTPException(400, "Could not decode the recorded clip")
         prep_ms = int((asyncio.get_running_loop().time() - t0) * 1000)
-        result = await pipeline.run(mp4, lambda ev: None, debate=False, budget_s=max(5.0, SCAN_BUDGET_S - prep_ms / 1000),
-                                    max_seconds=12, fast=True)
+        # Same workflow as the website: every model, then the agent debate.
+        events: list[dict] = []
+        result = await pipeline.run(mp4, events.append, debate=True, max_seconds=12)
+        result["debate"] = [{"round": e["round"], "agent": e["agent"], "name": e["name"], "verdict": e.get("verdict"),
+                             "confidence": e.get("confidence"), "argument": e.get("argument") or e.get("error", ""),
+                             "evidence": [x["id"] for x in e.get("evidence", [])]}
+                            for e in events if e["type"] == "agent_message"]
+        result["early_stop"] = next((e["reason"] for e in events if e["type"] == "early_stop"), None)
         result = {k: v for k, v in result.items() if k != "type"}
         result["timings"]["prepare"] = prep_ms
         result["timings"]["total"] += prep_ms

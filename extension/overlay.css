@@ -15,7 +15,7 @@
 @keyframes pp-spin { to { transform: rotate(360deg); } }
 .pp-fade { opacity: 0; transition: opacity .6s; }
 .pp-details { position: absolute; top: 40px; left: 8px; right: 8px; pointer-events: auto; background: rgba(15, 17, 24, .96); color: #e7ecf3;
-  border-radius: 10px; padding: 10px 12px; font-size: 12px; line-height: 1.45; box-shadow: 0 6px 20px rgba(0,0,0,.4); max-height: 60%; overflow: auto; }
+  border-radius: 10px; padding: 10px 12px; font-size: 12px; line-height: 1.45; box-shadow: 0 6px 20px rgba(0,0,0,.4); max-height: 75%; overflow: auto; }
 .pp-details b { color: #fff; }
 .pp-details .pp-row { display: flex; gap: 6px; margin: 3px 0; }
 .pp-details .pp-f { color: #ff6b85; font-weight: 700; } .pp-details .pp-r { color: #4ade80; font-weight: 700; }

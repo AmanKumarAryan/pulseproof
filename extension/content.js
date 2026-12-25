@@ -7,7 +7,7 @@
   const RECORD_MS = 10000;        // bio model needs an 8-s window; 10 s gives two
   const MIN_SIDE_PX = 160;        // ignore thumbnails and avatars
   const VISIBLE = 0.6;
-  const MAX_PENDING = 2;          // clips waiting on the server while we record the next one
+  const MAX_PENDING = 2;          // clips waiting on the server while we record the next one (debate takes ~30-45 s)
 
   const host = location.hostname;
   const platform = /youtube/.test(host) ? "youtube" : /instagram/.test(host) ? "instagram" : /(^|\.)x\.com$|twitter/.test(host) ? "x" : "web";
@@ -79,7 +79,7 @@
     if (st.status === "recording") {
       tag.innerHTML = `<span class="pp-spin"></span><span>PulseProof · watching ${Math.min(10, Math.round(st.progress / 1000))}/10 s</span>`;
     } else if (st.status === "analysing") {
-      tag.innerHTML = `<span class="pp-spin"></span><span>PulseProof · analysing…</span>`;
+      tag.innerHTML = `<span class="pp-spin"></span><span>PulseProof · models + agent debate… ${Math.round((performance.now() - (st.sentAt || performance.now())) / 1000)} s</span>`;
     } else if (st.status === "blocked") {
       tag.textContent = "PulseProof · this player blocks reading the video";
       fadeLater(st, tag);
@@ -91,7 +91,7 @@
       if (r.verdict === "FAKE") {
         st.box.classList.add("pp-fake");
         tag.innerHTML = `<span>⚠ Likely AI-generated</span><span>${esc(pct)} · details ▾</span>`;
-      } else if (r.verdict === "POSSIBLY_AI") {
+      } else if (r.verdict === "POSSIBLY_AI" || (r.verdict === "INCONCLUSIVE" && r.score <= -0.1)) {
         st.box.classList.add("pp-maybe");
         tag.innerHTML = `<span>⚠ Possibly AI · details ▾</span>`;
       } else if (r.verdict === "REAL") {
@@ -122,8 +122,14 @@
       `<div class="pp-row"><span class="${v.verdict === "FAKE" ? "pp-f" : "pp-r"}">${esc(v.verdict)}</span><span><b>${esc(v.source)}</b>: ${esc(v.reason)}</span></div>`).join("");
     const sums = Object.entries(LABELS).map(([k, label]) => r.summaries?.[k]
       ? `<div class="pp-row pp-muted"><span><b>${esc(label)}:</b> ${esc(String(r.summaries[k]).slice(0, 220))}</span></div>` : "").join("");
+    const AV = { pulse: "🫀", newton: "🍎", sherlock: "🔍" };
+    const debate = (r.debate || []).map((m) =>
+      `<div class="pp-row"><span>${AV[m.agent] || "🤖"}</span><span><b>${esc(m.name)}</b> <span class="${m.verdict === "FAKE" ? "pp-f" : m.verdict === "REAL" ? "pp-r" : "pp-muted"}">${esc(m.verdict || "error")} ${m.confidence ?? ""}%</span> <span class="pp-muted">R${m.round}</span><br>${esc(m.argument)}</span></div>`).join("");
     const viol = (r.reasoner_violations || []).map((x) => `<div class="pp-row"><span class="pp-f">${esc(x.t)}</span><span>${esc(x.what)}</span></div>`).join("");
-    d.innerHTML = `<div><b>Votes</b></div>${votes || '<div class="pp-muted">No model gave a usable signal.</div>'}
+    const panel = r.panel ? `<div class="pp-muted">Measurements ${Math.round((r.measurement?.share ?? 0.6) * 100)}% of verdict (score ${(r.measurement?.score ?? 0).toFixed(2)}) · agents ${Math.round((r.panel.share ?? 0.4) * 100)}% (score ${(r.panel.score ?? 0).toFixed(2)})</div>` : "";
+    const gate = r.gated ? `<div class="pp-row pp-muted"><span>🛑 ${esc(r.gate_reason)}</span></div>` : "";
+    d.innerHTML = `${panel}${gate}<div><b>Measurement votes</b></div>${votes || '<div class="pp-muted">No model gave a usable signal.</div>'}
+      ${debate ? `<div style="margin-top:6px"><b>Agent debate</b>${r.early_stop ? ' <span class="pp-muted">(stopped early: unanimous)</span>' : ""}</div>${debate}` : ""}
       ${viol ? `<div style="margin-top:6px"><b>Seen by Gemini</b></div>${viol}` : ""}
       <div style="margin-top:6px"><b>Models</b></div>${sums}
       <div class="pp-muted" style="margin-top:6px">${esc(r.timings?.total ?? "?")} ms on the server${r.cached ? " · cached" : ""}</div>`;
@@ -227,7 +233,9 @@
     }
     recording = false;
     st.status = "analysing";
+    st.sentAt = performance.now();
     render(st);
+    const tick = setInterval(() => st.status === "analysing" && render(st), 1000);
     pending += 1;
     try {
       const resp = await chrome.runtime.sendMessage({ type: "scan", clip: await toDataUrl(blob), key: st.key, platform });
@@ -239,6 +247,7 @@
       st.status = "error";
       st.error = /fetch|offline|Failed/i.test(String(e.message)) ? "API offline — start the backend" : String(e.message).slice(0, 60);
     } finally {
+      clearInterval(tick);
       pending -= 1;
       render(st);
     }

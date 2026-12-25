@@ -18,7 +18,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     const { apiBase } = await settings();
     if (msg.type === "scan") {
       const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 45000);
+      const timer = setTimeout(() => ctl.abort(), 150000);
       try {
         const clip = await (await fetch(msg.clip)).blob(); // data: URL from the content script
         const fd = new FormData();

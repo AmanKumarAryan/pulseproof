@@ -15,14 +15,10 @@ Test without social media: open http://127.0.0.1:5173/extension-test.html and pi
 
 1. Watches every `<video>` on the page. When one is ≥60% on screen and playing, it records **10 s** of it with
    `MediaRecorder` (VP9/VP8 WebM, 8 Mbit/s) straight from the video element. No download, no screen capture.
-2. The service worker uploads the clip to `POST /api/scan`. The server converts it to MP4 and runs, in parallel and
-   with a **hard 18-s budget** (a model that runs over is skipped):
-   - heartbeat (rPPG over 24 skin patches) and measured physics (rigid skull, blinks, smoothness, face-vs-head motion, lighting)
-   - Gemini video reasoner (physics/anatomy violations, 2 fps)
-   - pixel-artifact model (Community Forensics ViT, 8 frames)
-   - provenance scan
-3. A deterministic weighted vote decides (no agent debate, no caption reading). **Red frame + banner** = likely AI,
-   **amber dashed** = possibly AI, green badge = no AI signs, grey = can't tell. Click the banner for the reasons.
+2. The service worker uploads the clip to `POST /api/scan`, which runs **the same workflow as the website**:
+   heartbeat, measured physics, Gemini video reasoner, pixel-artifact model, DINOv2 motion path (shown, not voting),
+   provenance, then the measurement vote (60%) and the three-agent debate (40%).
+3. **Red frame + banner** = likely AI, **amber dashed** = possibly AI / leaning AI, green badge = no AI signs,
+   grey = can't tell. Click the banner for the measurement votes and the full agent debate.
 
-Not in fast mode: the agent debate, and DINOv2 motion path (experimental; it doesn't vote because compressed,
-low-motion real video also scores high). Use the website for the full analysis.
+Takes about 30-45 s per video after the 10-s recording, so stay on a video or come back to it; results are cached.

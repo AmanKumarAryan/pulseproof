@@ -12,6 +12,7 @@ from __future__ import annotations
 
 MODEL_SHARE = 0.6   # measurement vote's share of the final score
 THRESHOLD = 0.25
+REAL_SUPPORT_MIN = 0.4
 
 
 def _v(source: str, verdict: str, weight: float, reason: str) -> dict:
@@ -62,8 +63,19 @@ def combine(model_votes: list[dict], agent_result: dict) -> dict:
     share = MODEL_SHARE if model_votes else 0.0
     final = share * ms + (1 - share) * ag
     verdict = "REAL" if final >= THRESHOLD else "FAKE" if final <= -THRESHOLD else "INCONCLUSIVE"
+    # "Nothing suspicious found" isn't proof of real: the newest AI video passes the pixel model and
+    # fools LLM viewers. REAL needs positive support from measurements (heartbeat, physics checks all
+    # normal, ...), not just the agents' impression plus weak "no artifacts" votes.
+    real_support = sum(v["weight"] for v in model_votes if v["verdict"] == "REAL")
+    gated = verdict == "REAL" and real_support < REAL_SUPPORT_MIN
+    if gated:
+        verdict = "INCONCLUSIVE"
     return {"verdict": verdict, "score": round(final, 3), "confidence": round(min(1.0, abs(final)) * 100),
-            "measurement": {"score": round(ms, 3), "share": share, "votes": model_votes},
+            "p_ai": round((1 - max(-1.0, min(1.0, final))) / 2 * 100),
+            "measurement": {"score": round(ms, 3), "share": share, "votes": model_votes,
+                            "real_support": round(real_support, 2)},
+            "gated": gated,
+            "gate_reason": "No measurement positively supports REAL (only 'nothing found' signals), so it can't be called real." if gated else None,
             "panel": {"score": round(ag, 3), "share": round(1 - share, 2), "verdict": agent_result.get("verdict"),
                       "votes": agent_result.get("votes", [])}}
 
