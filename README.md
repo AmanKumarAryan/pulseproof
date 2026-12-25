@@ -2,7 +2,7 @@
 
 **Does this face have a heartbeat?** PulseProof detects AI-generated video of people from biology and physics. Six models examine the clip at the same time, then three AI agents debate the evidence and vote: **REAL**, **FAKE** or **INCONCLUSIVE**. Every measurement, every vote weight and every agent argument is shown, so the verdict can be audited.
 
-**Live demo:** _https://&lt;user&gt;-pulseproof.hf.space_ (Hugging Face Space, free CPU; the first visit after a quiet period takes about a minute to wake up)
+**Live demo:** https://amankumararyan--pulseproof-web.us-east.modal.run (analyser: [/app.html](https://amankumararyan--pulseproof-web.us-east.modal.run/app.html)). Hosted on Modal; the first visit after 20 idle minutes takes about 20 s to wake up.
 
 ![Landing page](docs/landing.jpg)
 
@@ -83,14 +83,15 @@ docker run --rm -p 7860:7860 --env-file .env pulseproof   # http://localhost:786
 
 CLI: `cd backend && PYTHONPATH=. .venv/bin/python scripts/analyze.py video.mp4` · Tests: `cd backend && PYTHONPATH=. .venv/bin/pytest -q`
 
-## Deploy (Hugging Face Space)
+## Deploy (Modal)
 
 ```bash
-hf auth login                 # token with Write access
-~/.local/share/uv/tools/huggingface-hub/bin/python deploy/hf_space.py pulseproof
+modal token new
+cd frontend && npm run build && cd ..
+modal deploy deploy/modal_app.py
 ```
 
-[`deploy/hf_space.py`](deploy/hf_space.py) creates a Docker Space, uploads only what the Dockerfile needs, and sets `GEMINI_API_KEY` / `NVIDIA_API_KEY` from `.env` as Space secrets.
+[`deploy/modal_app.py`](deploy/modal_app.py) builds the image (ffmpeg, Python deps, the three model files checked by SHA-256), sends `GEMINI_API_KEY` / `NVIDIA_API_KEY` from `.env` as a Modal secret, and serves the website and API from one container (4 CPU, 4 GB). The `Dockerfile` runs the same app anywhere else; `deploy/hf_space.py` targets Hugging Face Spaces (Docker Spaces need HF PRO).
 
 ## Repository layout
 
@@ -101,7 +102,7 @@ hf auth login                 # token with Write access
 | `frontend/` | Landing page (`index.html`) and analyser (`app.html`), Vite + TypeScript, no framework |
 | `extension/` | Chrome/Brave MV3 extension |
 | `video/` | HeyGen HyperFrames source of the 35-s explainer film |
-| `deploy/`, `Dockerfile` | Hugging Face Space deployment |
+| `deploy/`, `Dockerfile` | Modal and Docker / Hugging Face deployment |
 
 ## Privacy
 
