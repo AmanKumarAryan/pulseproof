@@ -3,33 +3,49 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PulseProof — does this face have a heartbeat?</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🫀</text></svg>" />
+  <title>PulseProof · Analyser</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/src/styles.css" />
 </head>
 <body>
-  <header>
-    <a class="brand" href="/" style="color:inherit;text-decoration:none"><span class="logo">🫀</span> PulseProof <span class="tag">deepfake detection from biology + physics</span></a>
-    <div id="status" class="status"></div>
-  </header>
+  <nav class="nav">
+    <a href="/" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0a0a0a"/><path d="M5 17h6l2.5-6 4 12 3-9 1.5 3H27" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>PulseProof <span class="crumb">/ Analyser</span></a>
+    <div class="nav-right">
+      <div id="status" class="status"></div>
+      <a class="btn btn-line btn-sm" href="/#how">How it works</a>
+    </div>
+  </nav>
 
-  <section id="hero">
-    <h1>Does this face have a heartbeat?</h1>
-    <p>Real skin flushes with every heartbeat, in sync across the whole face. AI faces don't, and they often break physics too.
-      Six models examine it, and three AI experts debate the evidence in front of you: a physiologist, a physicist, and a detective who asks whether the scene could happen in real life at all.</p>
-    <label id="drop" class="drop">
-      <input id="file" type="file" accept="video/*" hidden />
-      <div class="drop-icon">⬆</div>
-      <div><b>Drop a video of a person</b> or click to choose</div>
-      <div class="small">10–30 s, face visible, 720p or better works best · first 30 s are analysed</div>
-    </label>
+  <section id="hero" class="hero">
+    <div class="hero-in">
+      <div class="eyebrow">Analyser</div>
+      <h1>Bring a video. <em>See the evidence.</em></h1>
+      <p class="lead">Six models examine it at the same time, then three AI experts debate what they found: a physiologist, a physicist and a forensic skeptic. Every number and every argument appears here as it happens.</p>
+      <label id="drop" class="drop">
+        <input id="file" type="file" accept="video/*" hidden />
+        <span class="drop-ico"><svg viewBox="0 0 24 24"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg></span>
+        <span class="drop-t"><b>Drop a video of a person</b> or click to choose</span>
+        <span class="drop-s">MP4, MOV or WebM · 10–30 s · face visible · 720p or better works best</span>
+      </label>
+      <div class="hero-steps">
+        <div><span>01</span>Upload. The first 30 seconds are analysed.</div>
+        <div><span>02</span>Six models report in parallel, in about 30–60 s.</div>
+        <div><span>03</span>Agents debate and vote. The file is then deleted.</div>
+      </div>
+    </div>
   </section>
 
   <main id="app" hidden>
     <section class="top">
       <div class="player">
-        <video id="video" controls playsinline muted></video>
-        <button id="new" class="ghost">⟲ Analyse another video</button>
+        <div class="frame"><video id="video" controls playsinline muted></video></div>
+        <div class="player-bar">
+          <button id="new" class="btn btn-line btn-sm"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg>Analyse another video</button>
+          <span class="hint">Click any timestamp in a report to jump there.</span>
+        </div>
       </div>
       <div class="side">
         <div id="verdict" class="verdict pending">
@@ -38,21 +54,24 @@
           <div class="v-sub" id="v-sub">Models are running</div>
           <div id="votes"></div>
         </div>
-        <ol id="stages" class="stages"></ol>
+        <div class="stages-card">
+          <div class="v-label">Pipeline</div>
+          <ol id="stages" class="stages"></ol>
+        </div>
       </div>
     </section>
 
-    <h2 class="section">The models</h2>
+    <div class="sec-head"><div class="eyebrow">The models</div><h2>Six independent witnesses</h2></div>
     <section class="cards">
-      <article class="card" id="card-biology"><h3>🫀 Biology model</h3><div class="body muted">Waiting…</div></article>
-      <article class="card" id="card-physics"><h3>📐 Measured physics</h3><div class="body muted">Waiting…</div></article>
-      <article class="card" id="card-reasoner"><h3>🎥 Video physics reasoner</h3><div class="body muted">Waiting…</div></article>
-      <article class="card" id="card-visual"><h3>🧪 Pixel-artifact detector</h3><div class="body muted">Waiting…</div></article>
-      <article class="card" id="card-temporal"><h3>🧭 Temporal straightness</h3><div class="body muted">Waiting…</div></article>
-      <article class="card" id="card-provenance"><h3>🗂 Provenance</h3><div class="body muted">Waiting…</div></article>
+      <article class="card" id="card-biology"><h3><span>Biology model</span></h3><div class="body muted">Waiting…</div></article>
+      <article class="card" id="card-physics"><h3><span>Measured physics</span></h3><div class="body muted">Waiting…</div></article>
+      <article class="card" id="card-reasoner"><h3><span>Video physics reasoner</span></h3><div class="body muted">Waiting…</div></article>
+      <article class="card" id="card-visual"><h3><span>Pixel-artifact detector</span></h3><div class="body muted">Waiting…</div></article>
+      <article class="card" id="card-temporal"><h3><span>DINOv2 motion path</span></h3><div class="body muted">Waiting…</div></article>
+      <article class="card" id="card-provenance"><h3><span>Provenance</span></h3><div class="body muted">Waiting…</div></article>
     </section>
 
-    <h2 class="section">The debate</h2>
+    <div class="sec-head"><div class="eyebrow">The debate</div><h2>Three experts argue the evidence</h2></div>
     <section id="debate" class="debate">
       <div id="panel" class="panel-agents"></div>
       <div id="chat" class="chat"><p class="muted">The panel starts once all model reports are in.</p></div>
@@ -60,7 +79,7 @@
     </section>
   </main>
 
-  <footer>PulseProof estimates whether a video shows a live person. It can be wrong; treat it as evidence, not proof.</footer>
+  <footer class="foot"><span>PulseProof estimates whether a video shows a live person. It can be wrong: treat it as evidence, not proof.</span><a href="/">← Back to the overview</a></footer>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
