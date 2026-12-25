@@ -4,10 +4,11 @@ Flags AI-generated videos while you scroll X, Instagram and YouTube (Chrome, Bra
 
 ## Install (developer mode)
 
-1. Start the backend: `./dev.sh` in the repo root (API on http://127.0.0.1:8000).
+1. Download `pulseproof-extension.zip` from the website (or use this folder) and unzip it.
 2. Open `brave://extensions` (or `chrome://extensions`), turn on **Developer mode**.
-3. **Load unpacked** → choose this `extension/` folder.
-4. Pin the PulseProof icon; the popup should say "API connected".
+3. **Load unpacked** → choose the unzipped folder.
+4. Pin the PulseProof icon; the popup should say "Connected". It uses the hosted server by default;
+   switch to **Local** in the popup to use `./dev.sh` on your machine (API on http://127.0.0.1:8000).
 
 Test without social media: open http://127.0.0.1:5173/extension-test.html and pick local clips.
 
@@ -21,4 +22,4 @@ Test without social media: open http://127.0.0.1:5173/extension-test.html and pi
 3. **Red frame + banner** = likely AI, **amber dashed** = possibly AI / leaning AI, green badge = no AI signs,
    grey = can't tell. Click the banner for the measurement votes and the full agent debate.
 
-Takes about 30-45 s per video after the 10-s recording, so stay on a video or come back to it; results are cached.
+Takes about 25-55 s per video after the 10-s recording, so stay on a video or come back to it. FAKE/REAL verdicts are remembered across reloads (popup → "Forget remembered verdicts"). The overlay also shows in fullscreen.

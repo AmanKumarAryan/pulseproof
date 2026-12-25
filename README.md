@@ -62,7 +62,7 @@ upload ─► ffmpeg (first 30 s)
 
 ## Browser extension (Phase 2)
 
-[`extension/`](extension/) records 10 s of the video playing on X, Instagram or YouTube, sends it to `/api/scan` (the same workflow, including the debate) and marks the post: red frame for likely AI, green badge for real, grey for can't tell. See [extension/README.md](extension/README.md). It currently talks to a local backend.
+[`extension/`](extension/) records 10 s of the video playing on X, Instagram or YouTube, sends it to `/api/scan` (the same workflow, including the debate) and marks the post: red frame for likely AI, green badge for real, grey for can't tell. See [extension/README.md](extension/README.md). It uses the hosted server by default (Local or a custom server can be picked in the popup). Install: download [`pulseproof-extension.zip`](https://amankumararyan--pulseproof-web.us-east.modal.run/pulseproof-extension.zip) from the website, unzip, and **Load unpacked** at `chrome://extensions` with Developer mode on. Rebuild the zip with `deploy/pack_extension.sh`.
 
 ## Run locally
 

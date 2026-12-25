@@ -7,14 +7,15 @@
 <body>
   <header><img src="icons/48.png" alt="" /><div><b>PulseProof</b><div class="sub">AI video detector</div></div></header>
   <label class="row"><span>Scan videos while I scroll</span><input id="enabled" type="checkbox" /></label>
-  <label class="row"><span>Show “No AI signs” badges</span><input id="showReal" type="checkbox" /></label>
-  <div class="stats"><div><b id="scanned">0</b><span>videos checked</span></div><div><b id="flagged">0</b><span>flagged as AI</span></div></div>
-  <div id="api" class="api">Checking API…</div>
-  <details><summary>Settings</summary>
-    <label class="col">API address<input id="apiBase" type="url" /></label>
-    <button id="save">Save</button>
-  </details>
-  <p class="note">Works on X, Instagram and YouTube. PulseProof watches 10 s of the video, then runs the full analysis with the agent debate (about 30-45 s). The clip goes to your PulseProof server only and is deleted after the check.</p>
+  <label class="row"><span>Show "No AI signs" badges</span><input id="showReal" type="checkbox" /></label>
+  <div class="stats"><div><b id="scanned">0</b><span>checked this session</span></div><div><b id="flagged" class="red">0</b><span>flagged as AI</span></div></div>
+  <div class="lbl">Server</div>
+  <div class="seg" id="seg"><button data-v="hosted">Hosted</button><button data-v="local">Local</button><button data-v="custom">Custom</button></div>
+  <input id="apiBase" type="url" placeholder="https://…" hidden />
+  <div id="api" class="api">Checking server…</div>
+  <button id="clear" class="link">Forget remembered verdicts</button>
+  <p class="note">PulseProof watches 10 s of the video you're on, then runs six models and a three-agent debate (about 25–45 s). The clip goes only to the selected PulseProof server and is deleted after the check. Evidence, not proof.</p>
+  <script src="config.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

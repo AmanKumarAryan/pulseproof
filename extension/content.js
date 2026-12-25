@@ -22,10 +22,24 @@
   const root = document.createElement("div");
   root.id = "pp-root";
   document.documentElement.appendChild(root);
+  // In fullscreen only the fullscreen element is painted, so the overlay has to live inside it.
+  document.addEventListener("fullscreenchange", () => (document.fullscreenElement || document.documentElement).appendChild(root));
 
   /** @type {Map<HTMLVideoElement, any>} */
   const states = new Map();
-  const results = new Map(); // key -> result, so scrolling back doesn't rescan
+  const results = new Map(); // key -> result, so scrolling back (or reloading) doesn't rescan
+  const CACHE_KEY = "pp_results", CACHE_MAX = 300;
+  chrome.storage.local.get({ [CACHE_KEY]: [] }, (o) => { for (const [k, r] of o[CACHE_KEY]) if (!results.has(k)) results.set(k, r); });
+  function remember(key, r) {
+    if (!key || !["FAKE", "REAL"].includes(r.verdict)) return; // don't pin "can't tell"; a later scan may do better
+    results.set(key, r);
+    const slim = { ...r, summaries: undefined };
+    chrome.storage.local.get({ [CACHE_KEY]: [] }, (o) => {
+      const list = o[CACHE_KEY].filter(([k]) => k !== key);
+      list.push([key, slim]);
+      chrome.storage.local.set({ [CACHE_KEY]: list.slice(-CACHE_MAX) });
+    });
+  }
   const visibility = new WeakMap();
   let recording = false;
   let pending = 0;
@@ -77,29 +91,32 @@
     const tag = document.createElement("div");
     tag.className = "pp-tag";
     if (st.status === "recording") {
-      tag.innerHTML = `<span class="pp-spin"></span><span>PulseProof · watching ${Math.min(10, Math.round(st.progress / 1000))}/10 s</span>`;
+      tag.innerHTML = `<span class="pp-spin"></span><span>PulseProof · watching ${Math.min(10, Math.round(st.progress / 1000))}/10 s</span>
+        <span class="pp-bar"><i style="width:${Math.min(100, st.progress / RECORD_MS * 100)}%"></i></span>`;
     } else if (st.status === "analysing") {
-      tag.innerHTML = `<span class="pp-spin"></span><span>PulseProof · models + agent debate… ${Math.round((performance.now() - (st.sentAt || performance.now())) / 1000)} s</span>`;
+      const sec = Math.round((performance.now() - (st.sentAt || performance.now())) / 1000);
+      const what = sec < 8 ? "uploading + 6 models" : sec < 18 ? "6 models running" : sec < 45 ? "agents debating" : "still working (server may be waking up)";
+      tag.innerHTML = `<span class="pp-spin"></span><span>PulseProof · ${what} · ${sec} s</span>`;
     } else if (st.status === "blocked") {
       tag.textContent = "PulseProof · this player blocks reading the video";
       fadeLater(st, tag);
     } else if (st.status === "error") {
-      tag.textContent = `PulseProof · ${st.error || "API offline"}`;
+      tag.textContent = `PulseProof · ${st.error || "server unreachable"}`;
       fadeLater(st, tag);
     } else if (r) {
       const pct = `${r.p_ai}%`;
       if (r.verdict === "FAKE") {
         st.box.classList.add("pp-fake");
-        tag.innerHTML = `<span>⚠ Likely AI-generated</span><span>${esc(pct)} · details ▾</span>`;
+        tag.innerHTML = `<span class="pp-mark">!</span><span class="pp-grow">Likely AI-generated</span><span class="pp-dim">${esc(pct)} AI · why?</span>`;
       } else if (r.verdict === "POSSIBLY_AI" || (r.verdict === "INCONCLUSIVE" && r.score <= -0.1)) {
         st.box.classList.add("pp-maybe");
-        tag.innerHTML = `<span>⚠ Possibly AI · details ▾</span>`;
+        tag.innerHTML = `<span class="pp-mark">?</span><span>Possibly AI · why?</span>`;
       } else if (r.verdict === "REAL") {
         st.box.classList.add("pp-real");
-        tag.innerHTML = `<span>✓ No AI signs</span>`;
+        tag.innerHTML = `<span class="pp-mark">✓</span><span>No AI signs · why?</span>`;
         fadeLater(st, tag);
       } else {
-        tag.innerHTML = `<span>? PulseProof can't tell</span>`;
+        tag.innerHTML = `<span>PulseProof can't tell · why?</span>`;
         fadeLater(st, tag);
       }
     }
@@ -110,7 +127,16 @@
       render(st);
     });
     st.box.appendChild(tag);
-    if (r && st.openDetails) st.box.appendChild(details(r));
+    if (r && st.openDetails) {
+      const d = details(r);
+      d.addEventListener("pp-close", () => { st.openDetails = false; render(st); });
+      d.addEventListener("pp-again", () => {
+        results.delete(st.key);
+        Object.assign(st, { status: "idle", result: null, openDetails: false, forced: true });
+        render(st);
+      });
+      st.box.appendChild(d);
+    }
   }
 
   const LABELS = { biology: "Heartbeat", physics: "Physics", reasoner: "Gemini video", visual: "Pixel artifacts", provenance: "File" };
@@ -122,18 +148,20 @@
       `<div class="pp-row"><span class="${v.verdict === "FAKE" ? "pp-f" : "pp-r"}">${esc(v.verdict)}</span><span><b>${esc(v.source)}</b>: ${esc(v.reason)}</span></div>`).join("");
     const sums = Object.entries(LABELS).map(([k, label]) => r.summaries?.[k]
       ? `<div class="pp-row pp-muted"><span><b>${esc(label)}:</b> ${esc(String(r.summaries[k]).slice(0, 220))}</span></div>` : "").join("");
-    const AV = { pulse: "🫀", newton: "🍎", sherlock: "🔍" };
+    const AV = { pulse: "DP", newton: "N", sherlock: "S" };
     const debate = (r.debate || []).map((m) =>
-      `<div class="pp-row"><span>${AV[m.agent] || "🤖"}</span><span><b>${esc(m.name)}</b> <span class="${m.verdict === "FAKE" ? "pp-f" : m.verdict === "REAL" ? "pp-r" : "pp-muted"}">${esc(m.verdict || "error")} ${m.confidence ?? ""}%</span> <span class="pp-muted">R${m.round}</span><br>${esc(m.argument)}</span></div>`).join("");
+      `<div class="pp-row"><span class="pp-av pp-av-${esc(m.agent)}">${AV[m.agent] || "AI"}</span><span><b>${esc(m.name)}</b> <span class="${m.verdict === "FAKE" ? "pp-f" : m.verdict === "REAL" ? "pp-r" : "pp-muted"}">${esc(m.verdict || "error")} ${m.confidence ?? ""}%</span> <span class="pp-muted">R${m.round}</span><br>${esc(m.argument)}</span></div>`).join("");
     const viol = (r.reasoner_violations || []).map((x) => `<div class="pp-row"><span class="pp-f">${esc(x.t)}</span><span>${esc(x.what)}</span></div>`).join("");
     const panel = r.panel ? `<div class="pp-muted">Measurements ${Math.round((r.measurement?.share ?? 0.6) * 100)}% of verdict (score ${(r.measurement?.score ?? 0).toFixed(2)}) · agents ${Math.round((r.panel.share ?? 0.4) * 100)}% (score ${(r.panel.score ?? 0).toFixed(2)})</div>` : "";
-    const gate = r.gated ? `<div class="pp-row pp-muted"><span>🛑 ${esc(r.gate_reason)}</span></div>` : "";
-    d.innerHTML = `${panel}${gate}<div><b>Measurement votes</b></div>${votes || '<div class="pp-muted">No model gave a usable signal.</div>'}
-      ${debate ? `<div style="margin-top:6px"><b>Agent debate</b>${r.early_stop ? ' <span class="pp-muted">(stopped early: unanimous)</span>' : ""}</div>${debate}` : ""}
-      ${viol ? `<div style="margin-top:6px"><b>Seen by Gemini</b></div>${viol}` : ""}
-      <div style="margin-top:6px"><b>Models</b></div>${sums}
-      <div class="pp-muted" style="margin-top:6px">${esc(r.timings?.total ?? "?")} ms on the server${r.cached ? " · cached" : ""}</div>`;
+    const gate = r.gated ? `<div class="pp-note">${esc(r.gate_reason)}</div>` : "";
+    d.innerHTML = `<div class="pp-head"><b>PulseProof · ${esc(r.verdict === "FAKE" ? "Likely AI" : r.verdict === "REAL" ? "Real" : "Can't tell")}</b><span class="pp-x">×</span></div>${panel}${gate}<div class="pp-h">Measurement votes</div>${votes || '<div class="pp-muted">No model gave a usable signal.</div>'}
+      ${debate ? `<div class="pp-h">Agent debate</div><div>${r.early_stop ? ' <span class="pp-muted">(stopped early: unanimous)</span>' : ""}</div>${debate}` : ""}
+      ${viol ? `<div class="pp-h">Seen by Gemini</div>${viol}` : ""}
+      ${sums ? `<div class="pp-h">Models</div>${sums}` : ""}
+      <div class="pp-foot"><span>${((r.timings?.total ?? 0) / 1000).toFixed(1)} s on the server${r.cached ? " · cached" : ""}</span><a class="pp-again">Check again</a></div>`;
     d.addEventListener("click", (e) => e.stopPropagation());
+    d.querySelector(".pp-x").addEventListener("click", () => { d.dispatchEvent(new CustomEvent("pp-close", { bubbles: true })); });
+    d.querySelector(".pp-again").addEventListener("click", () => { d.dispatchEvent(new CustomEvent("pp-again", { bubbles: true })); });
     return d;
   }
 
@@ -242,10 +270,10 @@
       if (!resp?.ok) throw new Error(resp?.error || "API offline");
       st.result = resp.result;
       st.status = "done";
-      results.set(st.key, resp.result);
+      remember(st.key, resp.result);
     } catch (e) {
       st.status = "error";
-      st.error = /fetch|offline|Failed/i.test(String(e.message)) ? "API offline — start the backend" : String(e.message).slice(0, 60);
+      st.error = String(e.message).slice(0, 70);
     } finally {
       clearInterval(tick);
       pending -= 1;
@@ -263,7 +291,8 @@
       if (vis < VISIBLE || v.paused || v.readyState < 2 || r.width < MIN_SIDE_PX || r.height < MIN_SIDE_PX) continue;
       if (st.status !== "idle") continue;
       st.key = videoKey(v);
-      if (results.has(st.key)) { st.result = results.get(st.key); st.status = "done"; render(st); continue; }
+      if (results.has(st.key) && !st.forced) { st.result = { ...results.get(st.key), cached: true }; st.status = "done"; render(st); continue; }
+      st.forced = false;
       if (vis >= bestVis) { best = st; bestVis = vis; }
     }
     return best;
