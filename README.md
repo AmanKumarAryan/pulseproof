@@ -55,6 +55,7 @@ upload ─► ffmpeg (first 30 s)
 | Dog video (newest-generation AI, from X) | AI | **FAKE** |
 | NVIDIA AI sample | AI | **FAKE** |
 | Animated still photo | fake | **FAKE** |
+| Second AI clip from X (talking head) | AI | INCONCLUSIVE (missed: biology says no pulse, physics checks pass) |
 | Edited Instagram reel (12 cuts, zooms, pasted images) | real | **REAL** |
 | Real interview 1 (Wikimedia Commons) | real | **REAL** |
 | Real interview 2 (Wikimedia Commons) | real | **REAL** |
