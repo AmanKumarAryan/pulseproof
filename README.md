@@ -41,6 +41,7 @@ upload ─► ffmpeg (first 30 s)
 | Provenance | ffprobe metadata + scan for C2PA / generator markers | CPU |
 | Measurement vote | Fixed weighted vote, asymmetric where a model catches fakes well but clears them poorly ([`decide.py`](backend/pulseproof/decide.py)) | our code |
 | Debate | Dr. Pulse (physiologist), Newton (physicist, watches the video), Sherlock (forensic skeptic). Round 1 independent, early stop if unanimous, round 2 rebuttals. Claims must cite evidence IDs; "looks natural" is not evidence | Gemini (NVIDIA Nemotron fallback) |
+| Edit detector | Finds jump cuts (whole-frame change spikes), punch-in zooms and pasted images; physics and pulse checks skip frames next to edits, and the agents are told that editing is not AI generation | our code |
 | Real-needs-proof gate | REAL only if measurements positively support it (heartbeat found, physics all normal…), not just "nothing suspicious" | our code |
 
 | Verdict and votes | Six model reports | Agent debate |
@@ -54,6 +55,7 @@ upload ─► ffmpeg (first 30 s)
 | Dog video (newest-generation AI, from X) | AI | **FAKE** |
 | NVIDIA AI sample | AI | **FAKE** |
 | Animated still photo | fake | **FAKE** |
+| Edited Instagram reel (12 cuts, zooms, pasted images) | real | **REAL** |
 | Real interview 1 (Wikimedia Commons) | real | **REAL** |
 | Real interview 2 (Wikimedia Commons) | real | **REAL** |
 | NVIDIA real sample (no measurable face) | real | INCONCLUSIVE |

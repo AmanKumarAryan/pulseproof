@@ -15,7 +15,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from . import agents, bio, config, decide, physics, provenance, reasoner, temporal, visual
+from . import agents, bio, config, decide, edits, physics, provenance, reasoner, temporal, visual
 from .tracking import track_video
 
 log = logging.getLogger("pulseproof")
@@ -35,7 +35,8 @@ def _skipped(model: str, why: str) -> dict:
 
 
 async def run(video_path: Path, emit: Callable[[dict], None], *, debate: bool = True,
-              budget_s: float | None = None, max_seconds: float | None = None, fast: bool = False) -> dict:
+              budget_s: float | None = None, max_seconds: float | None = None, fast: bool = False,
+              compressed_source: bool = False) -> dict:
     t0 = time.monotonic()
     deadline = t0 + budget_s if budget_s else None
     max_s = max_seconds or config.MAX_SECONDS
@@ -77,11 +78,15 @@ async def run(video_path: Path, emit: Callable[[dict], None], *, debate: bool = 
             tr = await asyncio.to_thread(track_video, video_path, max_s)
             done("tracking", s)
             s2 = time.monotonic()
-            b = await asyncio.to_thread(bio.analyse, tr)
+            ed = edits.detect(tr)
+            b = await asyncio.to_thread(bio.analyse, tr, ed, compressed_source)
             done("biology", s2)
             emit({"type": "report", "kind": "biology", "data": _clean(b), "ms": timings["tracking"] + timings["biology"]})
             s3 = time.monotonic()
-            p = await asyncio.to_thread(physics.analyse, tr)
+            p = await asyncio.to_thread(physics.analyse, tr, ed)
+            p["edits"] = edits.public(ed)
+            if ed["edited"]:
+                p["summary"] += " " + ed["summary"]
             done("physics", s3)
             emit({"type": "report", "kind": "physics", "data": p, "ms": timings["physics"]})
             return b, p

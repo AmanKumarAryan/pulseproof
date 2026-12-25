@@ -385,6 +385,7 @@ const RESULTS: { name: string; note: string; truth: string; verdict: "FAKE" | "R
   { name: "Dog video", note: "newest-generation AI, from X", truth: "AI", verdict: "FAKE", votes: [["Measured physics", "FAKE", .75], ["Video reasoner", "REAL", .15]], time: "85 s" },
   { name: "NVIDIA AI sample", note: "generated flood clip", truth: "AI", verdict: "FAKE", votes: [["Pixel artifacts", "FAKE", .7]], time: "67 s" },
   { name: "Animated still photo", note: "one photo, made to move", truth: "Fake", verdict: "FAKE", votes: [["Measured physics", "FAKE", .75], ["Biology", "FAKE", .45], ["Video reasoner", "FAKE", .5]], time: "63 s" },
+  { name: "Edited Instagram reel", note: "12 cuts, zooms, pasted images", truth: "Real", verdict: "REAL", votes: [["Measured physics", "REAL", .3], ["Video reasoner", "REAL", .15]], time: "61 s" },
   { name: "Real interview 1", note: "Wikimedia Commons", truth: "Real", verdict: "REAL", votes: [["Measured physics", "REAL", .3], ["Video reasoner", "REAL", .15]], time: "53 s" },
   { name: "Real interview 2", note: "Wikimedia Commons", truth: "Real", verdict: "REAL", votes: [["Pixel artifacts", "REAL", .2], ["Measured physics", "REAL", .3], ["Biology", "REAL", .3], ["Video reasoner", "REAL", .15]], time: "56 s" },
   { name: "NVIDIA real sample", note: "real footage, no face measurements", truth: "Real", verdict: "INCONCLUSIVE", votes: [["Pixel artifacts", "REAL", .2], ["Video reasoner", "REAL", .15]], time: "38 s" },

@@ -150,6 +150,9 @@ def _window_features(t: np.ndarray, skin: np.ndarray, bg: np.ndarray) -> dict | 
     }
 
 
+COMPRESSED_BPP = 0.035  # below this, social-media compression wipes out the ~1-grey-level pulse
+
+
 def _quality(tr: Track) -> tuple[bool, list[str], dict]:
     reasons = []
     coverage = float(tr.face.mean()) if len(tr.face) else 0.0
@@ -170,7 +173,7 @@ def _quality(tr: Track) -> tuple[bool, list[str], dict]:
         reasons.append("Heavy compression (blocky video) destroys the pulse signal")
     info = {"face_px": round(tr.face_height_px), "coverage": round(coverage, 2), "brightness": round(luma),
             "blockiness": round(tr.blockiness, 2), "motion": round(motion, 3), "fps": round(tr.fps, 1),
-            "duration_s": round(tr.duration, 1)}
+            "duration_s": round(tr.duration, 1), "bpp": round(tr.bpp, 3) if np.isfinite(tr.bpp) else None}
     return not reasons, reasons, info
 
 
@@ -206,14 +209,22 @@ def _pulse_map(tr: Track, patch_snr: np.ndarray, patch_phase: np.ndarray) -> str
     return "data:image/png;base64," + base64.b64encode(buf.tobytes()).decode() if ok else None
 
 
-def analyse(tr: Track) -> dict:
+def analyse(tr: Track, ed: dict | None = None, compressed_hint: bool = False) -> dict:
+    """
+    compressed_hint: the clip was re-encoded from a social-media stream (extension), so its own bitrate
+    says nothing about how much of the pulse survived. Compression can erase a heartbeat but can't
+    create a coherent one, so a compressed clip may still vote REAL, never "no pulse".
+    """
     quality_ok, reasons, qinfo = _quality(tr)
+    compressed = compressed_hint or (np.isfinite(tr.bpp) and tr.bpp < COMPRESSED_BPP)
+    qinfo["compressed"] = bool(compressed)
+    edit_at = np.zeros(len(tr.t), bool) if ed is None else ed["unstable"]
     face_t = tr.t[tr.face]
     windows = []
     start = tr.t[0]
     while start + WINDOW <= tr.t[-1] + 1e-6:
         sel = (tr.t >= start) & (tr.t < start + WINDOW)
-        if tr.face[sel].mean() >= 0.85:
+        if tr.face[sel].mean() >= 0.85 and not edit_at[sel].any():  # a cut inside the window breaks the pulse
             m = sel & tr.face
             wf = _window_features(tr.t[m], tr.skin_rgb[m], tr.bg_rgb[m])
             if wf:
@@ -256,6 +267,9 @@ def analyse(tr: Track) -> dict:
 
     if not quality_ok:
         verdict = "inconclusive"
+    elif compressed and p_real <= 0.4:
+        verdict = "inconclusive"
+        reasons = reasons + ["Video is heavily compressed: a missing pulse can't be told apart from compression loss"]
     elif p_real >= 0.6 and plausible:
         verdict = "real_pulse"
     elif p_real <= 0.4:
@@ -263,6 +277,7 @@ def analyse(tr: Track) -> dict:
     else:
         verdict = "inconclusive"
 
+    base["quality"]["reasons"] = reasons
     best = max(windows, key=lambda w: w["fused_snr_db"])
     patch_snr = np.nanmedian(np.stack([w["patch_snr"] for w in windows]), axis=0)
     patch_phase = best["patch_phase"]
@@ -270,7 +285,8 @@ def analyse(tr: Track) -> dict:
         "real_pulse": f"Consistent heartbeat at ~{hr:.0f} bpm across the face (phase coherence {feats['phase_coherence']:.2f}).",
         "no_pulse": f"No consistent heartbeat: patches disagree (phase coherence {feats['phase_coherence']:.2f}, agreement {feats['hr_agreement']:.0%}).",
         "inconclusive": "Signal too weak or video quality too low to decide." if not quality_ok
-        else f"Mixed evidence (score {p_real:.2f}); pulse at ~{hr:.0f} bpm is only partly consistent.",
+        else (f"Weak pulse (phase coherence {feats['phase_coherence']:.2f}), but the video is too compressed to call that a missing heartbeat."
+              if compressed and p_real <= 0.4 else None) or f"Mixed evidence (score {p_real:.2f}); pulse at ~{hr:.0f} bpm is only partly consistent.",
     }[verdict]
     return {
         **base,

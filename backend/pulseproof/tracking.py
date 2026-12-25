@@ -48,11 +48,13 @@ class Track:
     bg_luma: np.ndarray           # (n,)
     flow_face: np.ndarray         # (n, 2) mean optical flow inside the face oval (px/frame at flow scale)
     flow_ring: np.ndarray         # (n, 2) mean optical flow in a ring just outside the face oval
+    scene_diff: np.ndarray        # (n,) mean abs grey-level change vs previous frame (160-px thumbnail); NaN for frame 0
     face_height_px: float         # in source-video pixels
     blockiness: float             # >1 means visible 8x8 compression blocks
     width: int
     height: int
     duration: float
+    bpp: float = float("nan")     # encoded bits per pixel per frame of the source (low = heavily compressed)
     keyframes: list[np.ndarray] = field(default_factory=list)   # RGB images
     keyframe_times: list[float] = field(default_factory=list)
     map_frame: np.ndarray | None = None                          # RGB frame for the pulse map
@@ -109,7 +111,10 @@ def track_video(path: str | Path, max_seconds: float = 20.0, n_keyframes: int = 
 
     lmk = _landmarker()
     P = len(PATCH_IDS)
-    rows: dict[str, list] = {k: [] for k in ("t", "face", "lm", "pose", "blink", "skin", "bg", "fl", "bl", "ff", "fr")}
+    rows: dict[str, list] = {k: [] for k in ("t", "face", "lm", "pose", "blink", "skin", "bg", "fl", "bl", "ff", "fr", "sd")}
+    kbps = cap.get(cv2.CAP_PROP_BITRATE) or 0.0
+    src_w, src_h = cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 0, cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0
+    bpp = kbps * 1000 / (src_w * src_h * src_fps) if kbps > 0 and src_w and src_h else float("nan")
     face_heights: list[float] = []
     blocks: list[float] = []
     keyframes: list[np.ndarray] = []
@@ -141,11 +146,14 @@ def track_video(path: str | Path, max_seconds: float = 20.0, n_keyframes: int = 
             gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
             small = cv2.resize(gray, (160, max(1, int(160 * H / W))), interpolation=cv2.INTER_AREA)
             flow = None
+            sd = np.nan
             if prev_small is not None and prev_small.shape == small.shape:
                 flow = cv2.calcOpticalFlowFarneback(prev_small, small, None, 0.5, 2, 9, 2, 5, 1.1, 0)
+                sd = float(cv2.absdiff(prev_small, small).mean())
             prev_small = small
 
             rows["t"].append(t)
+            rows["sd"].append(sd)
             if res.face_landmarks:
                 lm = np.array([[p.x, p.y, p.z] for p in res.face_landmarks[0]], np.float32)
                 px = lm[:, :2] * [W, H]
@@ -230,7 +238,9 @@ def track_video(path: str | Path, max_seconds: float = 20.0, n_keyframes: int = 
         bg_luma=np.array(rows["bl"], float),
         flow_face=np.array(rows["ff"], float),
         flow_ring=np.array(rows["fr"], float),
+        scene_diff=np.array(rows["sd"], float),
         face_height_px=float(np.median(face_heights)) if face_heights else 0.0,
+        bpp=float(bpp),
         blockiness=float(np.median(blocks)) if blocks else 1.0,
         width=W,
         height=H,

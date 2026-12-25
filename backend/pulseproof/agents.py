@@ -73,11 +73,15 @@ def evidence_table(bio: dict, phys: dict, reasoner: dict, prov: dict, vis: dict 
     q = bio.get("quality", {})
     rows.append(("B1", f"Biology verdict: {bio.get('verdict')} (p_real={bio.get('p_real')}, heart rate {bio.get('heart_rate_bpm')} bpm). {bio.get('summary')}"))
     rows.append(("B2", f"Biology quality gate: {'passed' if q.get('ok') else 'FAILED: ' + '; '.join(q.get('reasons', []))} "
-                       f"(face {q.get('face_px')} px, brightness {q.get('brightness')}, blockiness {q.get('blockiness')}, {q.get('duration_s')} s)"))
+                       f"(face {q.get('face_px')} px, brightness {q.get('brightness')}, blockiness {q.get('blockiness')}, {q.get('duration_s')} s"
+                       f"{', HEAVILY COMPRESSED: a weak pulse is expected and is not evidence of FAKE' if q.get('compressed') else ''})"))
     for i, (k, f) in enumerate(bio.get("features", {}).items(), start=3):
         rows.append((f"B{i}", f"{f['label']}: {f['value']} ({f['help']}); pushes score {'toward REAL' if f['contribution'] > 0 else 'toward FAKE'} by {abs(f['contribution']):.2f}"))
     for i, c in enumerate(phys.get("checks", []), start=1):
         rows.append((f"P{i}", f"{c['label']} [{c['status']}]: {c['detail']} (normal: {c['normal']})"))
+    ed = (phys or {}).get("edits") or {}
+    if ed:
+        rows.append(("E1", f"Edit detector: {ed.get('summary')}"))
     if reasoner.get("available"):
         rows.append(("G1", f"Video reasoner overall: {reasoner.get('overall')} (confidence {reasoner.get('confidence')}). {reasoner.get('summary')}"))
         for i, v in enumerate(reasoner.get("violations", []), start=2):
@@ -122,6 +126,11 @@ CALIBRATION = """CALIBRATION FACTS (apply them):
 - The measurement vote (X1) already counts 60% of the final verdict. Your job is to add what measurements can't see
   (context, impossible scenarios, captions, watermarks, specific visible defects), and to say UNSURE rather than REAL
   when the measurements point to FAKE and you have no specific counter-evidence.
+- EDITED IS NOT GENERATED (E1). Real creators cut, zoom, paste images/captions/stickers, apply beauty filters and
+  re-upload with heavy compression. None of that is AI generation and none of it is evidence of FAKE. A "seam", "waxy
+  skin" or "face sliding" seen right at a cut, zoom or overlay, or in a heavily compressed clip, is an editing or
+  compression artifact. FAKE needs evidence about the person or scene itself (a face that changes identity, impossible
+  anatomy or physics, generator artifacts, an impossible scenario). If the only "AI signs" are editing, say REAL or UNSURE.
 - An impossible or fictional scenario (see Sherlock) is decisive: it cannot be a real recording of a real event.
 - If no face was found, the biology rows are not applicable; say so and rely on the rest."""
 

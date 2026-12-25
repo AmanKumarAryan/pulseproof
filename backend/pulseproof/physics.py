@@ -5,6 +5,8 @@ Each check reports a value, the range we expect for real video, and a status.
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 from .tracking import Track
@@ -31,20 +33,24 @@ def _check(cid: str, label: str, value, normal: str, status: str, detail: str) -
     return {"id": cid, "label": label, "value": value, "normal": normal, "status": status, "detail": detail}
 
 
-def rigid_head(tr: Track) -> dict:
+def rigid_head(tr: Track, unstable: np.ndarray | None = None) -> dict:
     """
     Speech and expressions bend the face a little all the time, so the level of
     non-rigid error is not the signal. Sudden jumps are: a skull does not warp
     from one frame to the next, but face-swap blending and per-frame generation do.
     """
     lm = tr.landmarks[tr.face][:, RIGID, :].astype(float)
+    # Jumps next to a cut or zoom are edits, not a warping skull.
+    keep = ~unstable[tr.face][1:] if unstable is not None else np.ones(max(len(lm) - 1, 0), bool)
     if len(lm) < 20:
         return _check("rigidity", "Skull shape stays stable", None, "< 4% of frames", "n/a", "Not enough face frames.")
     lm[:, :, 0] *= tr.width / max(tr.height, 1)  # make x and y the same units
     ref = np.median(lm, axis=0)
     size = np.linalg.norm(ref[0] - ref[3]) or 1.0  # outer eye corner distance
     res = np.array([np.sqrt(((_umeyama(f, ref) - ref) ** 2).sum(1).mean()) / size for f in lm]) * 1000
-    jump = np.abs(np.diff(res))
+    jump = np.abs(np.diff(res))[keep]
+    if len(jump) < 20:
+        return _check("rigidity", "Skull shape stays stable", None, "< 4% of frames", "n/a", "Too few unedited face frames.")
     thr = 4 * np.median(jump) + 3
     frac = float(np.mean(jump > thr))
     status = "suspicious" if frac > 0.04 else "ok"
@@ -117,23 +123,33 @@ def face_vs_head_motion(tr: Track) -> dict:
                   ("The face slides relative to hair/neck, a face-swap sign." if status == "suspicious" else "Face and surroundings move together."))
 
 
-def lighting(tr: Track) -> dict:
-    f, b = tr.face_luma, tr.bg_luma
-    ok = np.isfinite(f) & np.isfinite(b)
-    if ok.sum() < 30:
-        return _check("lighting", "Face lit by the same light as the scene", None, "> 0.1", "n/a", "No usable background.")
-    df, db = np.diff(f[ok]), np.diff(b[ok])
-    if db.std() < 0.3:
-        return _check("lighting", "Face lit by the same light as the scene", None, "> 0.1", "n/a",
-                      "Scene lighting is constant; nothing to compare.")
-    c = float(np.corrcoef(df, db)[0, 1])
-    status = "suspicious" if c < 0.1 else "ok"
-    return _check("lighting", "Face lit by the same light as the scene", round(c, 2), "> 0.1 correlation", status,
-                  f"When scene brightness changes, the face follows with correlation {c:.2f}.")
+def lighting(tr: Track, ed: dict | None = None) -> dict:
+    """
+    Scene light is the median change across the background patches, so an image pasted next to
+    the face (which changes one patch) doesn't count as a lighting change. Frames at edits are skipped.
+    """
+    f = tr.face_luma
+    bg = tr.bg_rgb @ np.array([0.299, 0.587, 0.114])
+    df = np.diff(f)
+    with np.errstate(all="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # frames without any background patch
+        db = np.nanmedian(np.diff(bg, axis=0), axis=1)
+    ok = np.isfinite(df) & np.isfinite(db)
+    if ed is not None:
+        ok &= ~ed["unstable"][1:] & ~ed["local_steps"][1:]
+    # Only frames where the scene light really changes say anything; tiny flickers are compression noise.
+    ok &= np.abs(np.nan_to_num(db)) > 0.8
+    if ok.sum() < 20:
+        return _check("lighting", "Face lit by the same light as the scene", None, "> 0.08", "n/a",
+                      "Scene lighting barely changes; nothing to compare.")
+    c = float(np.corrcoef(df[ok], db[ok])[0, 1])
+    status = "suspicious" if c < 0.08 else "ok"
+    return _check("lighting", "Face lit by the same light as the scene", round(c, 2), "> 0.08 correlation", status,
+                  f"In {int(ok.sum())} frames where the scene brightness changes, the face follows with correlation {c:.2f}.")
 
 
-def analyse(tr: Track) -> dict:
-    checks = [rigid_head(tr), blinks(tr), jitter(tr), face_vs_head_motion(tr), lighting(tr)]
+def analyse(tr: Track, ed: dict | None = None) -> dict:
+    checks = [rigid_head(tr, ed["unstable"] if ed else None), blinks(tr), jitter(tr), face_vs_head_motion(tr), lighting(tr, ed)]
     sus = [c for c in checks if c["status"] == "suspicious"]
     usable = [c for c in checks if c["status"] != "n/a"]
     return {

@@ -21,6 +21,11 @@ List anything that is physically or anatomically impossible or implausible for a
 - lip movements that don't match speech (if audio is not available, only judge visible mouth shape)
 Also list natural signs of a real recording (camera shake, motion blur consistent with motion, sensor noise, natural micro-expressions).
 Be precise and conservative: only report what you can actually see. Compression blur alone is not a violation.
+EDITING IS NOT A VIOLATION. Social-media videos are edited: jump cuts, punch-in zooms, picture-in-picture images,
+stickers, captions, colour grading, beauty/smoothing filters and heavy re-compression. Do not report any of these, and do
+not read a face "shifting", "sliding" or a "seam" at a cut or zoom as a face swap: the frame was re-cut, not the face.
+Smooth skin in a compressed or filtered video is not evidence of AI. Only report problems inside a continuous shot
+that a real camera could not record.
 
 Reply with JSON only:
 {"violations":[{"t":"m:ss","category":"short category","what":"one sentence","severity":"low|medium|high"}],

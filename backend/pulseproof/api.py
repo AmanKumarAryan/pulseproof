@@ -75,7 +75,8 @@ async def scan(file: UploadFile, key: str = Form(""), platform: str = Form("web"
         # Same workflow as the website: every model, then the agent debate.
         events: list[dict] = []
         async with RUN_SLOTS:
-            result = await pipeline.run(mp4, events.append, debate=True, max_seconds=12)
+            # The clip was recorded from a social-media stream, so its own bitrate hides how compressed the source was.
+            result = await pipeline.run(mp4, events.append, debate=True, max_seconds=12, compressed_source=platform != "web")
         result["debate"] = [{"round": e["round"], "agent": e["agent"], "name": e["name"], "verdict": e.get("verdict"),
                              "confidence": e.get("confidence"), "argument": e.get("argument") or e.get("error", ""),
                              "evidence": [x["id"] for x in e.get("evidence", [])]}
