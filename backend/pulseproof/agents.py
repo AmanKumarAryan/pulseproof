@@ -81,7 +81,11 @@ def evidence_table(bio: dict, phys: dict, reasoner: dict, prov: dict, vis: dict 
         rows.append((f"P{i}", f"{c['label']} [{c['status']}]: {c['detail']} (normal: {c['normal']})"))
     ed = (phys or {}).get("edits") or {}
     if ed:
-        rows.append(("E1", f"Edit detector: {ed.get('summary')}"))
+        note = ed.get("summary")
+        if not ed.get("edited"):
+            note += (" Because this is one continuous shot, editing can NOT explain a failed physics check here:"
+                     " skull jumps, flicker or lighting mismatches are properties of the footage itself.")
+        rows.append(("E1", f"Edit detector: {note}"))
     if reasoner.get("available"):
         rows.append(("G1", f"Video reasoner overall: {reasoner.get('overall')} (confidence {reasoner.get('confidence')}). {reasoner.get('summary')}"))
         for i, v in enumerate(reasoner.get("violations", []), start=2):

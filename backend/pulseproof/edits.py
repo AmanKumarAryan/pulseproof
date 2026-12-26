@@ -43,6 +43,7 @@ def detect(tr: Track) -> dict:
     n = len(tr.t)
     core = np.zeros(n, bool)
     cut = _spikes(tr.scene_diff, CUT_DIFF)
+    n_cut_events = len(_events(tr.t[cut]))
     core |= cut
 
     idx = np.flatnonzero(tr.face)
@@ -69,17 +70,23 @@ def detect(tr: Track) -> dict:
     local = np.zeros(n, bool)
     dmax = np.nan_to_num(d, nan=0).max(axis=1) if d.size else np.zeros(0)
     local[1:] = _spikes(dmax, 12.0, 4.0) & (np.nan_to_num(med, nan=0) < 3)
+    if n_cut_events < 2:
+        local[:] = False
 
+    # Only excuse frames in videos that are actually cut together. In one continuous shot, a face that suddenly
+    # jumps in size or position is not an edit; it is exactly the kind of glitch the physics checks should see.
+    if n_cut_events < 2:
+        core = cut.copy()
     unstable = core.copy()
     for k in np.flatnonzero(core):
         unstable[max(0, k - PAD):k + PAD + 1] = True
 
     cuts = _events(tr.t[cut])
-    zooms = _events(tr.t[zoom & ~cut])
+    zooms = _events(tr.t[zoom & ~cut]) if n_cut_events >= 2 else []
     overlays = _events(tr.t[local], gap=1.0)
     n_edits = len(cuts) + len(zooms)
-    edited = n_edits >= 2
-    if not n_edits:
+    edited = len(cuts) >= 2
+    if not edited:
         overlays = []  # without cuts, background "steps" are usually the camera or the person moving, not a paste
     parts = []
     if cuts:

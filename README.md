@@ -43,6 +43,7 @@ upload ─► ffmpeg (first 30 s)
 | Debate | Dr. Pulse (physiologist), Newton (physicist, watches the video), Sherlock (forensic skeptic). Round 1 independent, early stop if unanimous, round 2 rebuttals. Claims must cite evidence IDs; "looks natural" is not evidence | Gemini (NVIDIA Nemotron fallback) |
 | Edit detector | Finds jump cuts (whole-frame change spikes), punch-in zooms and pasted images; physics and pulse checks skip frames next to edits, and the agents are told that editing is not AI generation | our code |
 | Real-needs-proof gate | REAL only if measurements positively support it (heartbeat found, physics all normal…), not just "nothing suspicious" | our code |
+| Measurements-overrule rule | The mirror image: strong measured FAKE evidence (3+ failed physics checks, high pixel-artifact score, AI marker) can't be talked away by agents who find the video convincing | our code |
 
 | Verdict and votes | Six model reports | Agent debate |
 |---|---|---|
@@ -55,7 +56,9 @@ upload ─► ffmpeg (first 30 s)
 | Dog video (newest-generation AI, from X) | AI | **FAKE** |
 | NVIDIA AI sample | AI | **FAKE** |
 | Animated still photo | fake | **FAKE** |
-| Second AI clip from X (talking head) | AI | INCONCLUSIVE (missed: biology says no pulse, physics checks pass) |
+| Handstand reel (Instagram, labelled "AI content") | AI | **FAKE** |
+| Film fan edit (17 cuts, captions) | real | **REAL** |
+| Second AI clip from X (talking head) | AI | INCONCLUSIVE (missed: only one borderline physics check fails) |
 | Edited Instagram reel (12 cuts, zooms, pasted images) | real | **REAL** |
 | Real interview 1 (Wikimedia Commons) | real | **REAL** |
 | Real interview 2 (Wikimedia Commons) | real | **REAL** |
@@ -84,7 +87,7 @@ docker build -t pulseproof .
 docker run --rm -p 7860:7860 --env-file .env pulseproof   # http://localhost:7860
 ```
 
-CLI: `cd backend && PYTHONPATH=. .venv/bin/python scripts/analyze.py video.mp4` · Tests: `cd backend && PYTHONPATH=. .venv/bin/pytest -q`
+CLI: `cd backend && PYTHONPATH=. .venv/bin/python scripts/analyze.py video.mp4` · Evaluate the labelled clips: `scripts/eval_clips.py` · Tests: `cd backend && PYTHONPATH=. .venv/bin/pytest -q`
 
 ## Deploy (Modal)
 

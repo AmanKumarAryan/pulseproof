@@ -54,8 +54,13 @@ def rigid_head(tr: Track, unstable: np.ndarray | None = None) -> dict:
     thr = 4 * np.median(jump) + 3
     frac = float(np.mean(jump > thr))
     status = "suspicious" if frac > 0.04 else "ok"
-    return _check("rigidity", "Skull shape stays stable", round(frac * 100, 1), "< 4% of frames", status,
-                  f"Skull landmarks jump out of a rigid shape in {frac:.1%} of frames (median non-rigid error {np.median(res):.0f}‰ of eye width, mostly expressions).")
+    c = _check("rigidity", "Skull shape stays stable", round(frac * 100, 1), "< 4% of frames", status,
+               f"Skull landmarks jump out of a rigid shape in {frac:.1%} of frames (median non-rigid error {np.median(res):.0f}‰ of eye width, mostly expressions).")
+    # A skull that warps in 8%+ of unedited frames (twice the limit) is a strong sign on its own.
+    c["strong"] = bool(frac > 0.08)
+    if c["strong"]:
+        c["detail"] += " That is more than twice the normal limit."
+    return c
 
 
 def blinks(tr: Track) -> dict:
@@ -89,14 +94,22 @@ def blinks(tr: Track) -> dict:
                   "suspicious" if issues else "ok", detail)
 
 
-def jitter(tr: Track) -> dict:
-    lm = tr.landmarks[tr.face][:, :, :2].astype(float)
+def jitter(tr: Track, unstable: np.ndarray | None = None) -> dict:
+    idx = np.flatnonzero(tr.face)
+    lm = tr.landmarks[idx][:, :, :2].astype(float)
     if len(lm) < 20:
         return _check("jitter", "Smooth facial motion", None, "< 1.45", "n/a", "Not enough face frames.")
     # Remove global head translation, then compare frame-to-frame acceleration with velocity.
     lm = lm - lm.mean(axis=1, keepdims=True)
-    v = np.abs(np.diff(lm, axis=0)).mean()
-    a = np.abs(np.diff(lm, n=2, axis=0)).mean()
+    # Only use runs of consecutive, unedited frames: across a cut the "face" teleports, which is editing, not flicker.
+    good = np.ones(len(idx), bool) if unstable is None else ~unstable[idx]
+    cons = np.diff(idx) == 1
+    v_ok = cons & good[1:] & good[:-1]
+    a_ok = v_ok[1:] & v_ok[:-1]
+    if a_ok.sum() < 20:
+        return _check("jitter", "Smooth facial motion", None, "< 1.45", "n/a", "Too few unedited face frames.")
+    v = np.abs(np.diff(lm, axis=0))[v_ok].mean()
+    a = np.abs(np.diff(lm, n=2, axis=0))[a_ok].mean()
     ratio = float(a / v) if v > 0 else 0.0
     # White frame-to-frame noise gives ~1.7; smooth physical motion gives well below 1.
     status = "suspicious" if ratio > 1.45 else "ok"
@@ -105,9 +118,11 @@ def jitter(tr: Track) -> dict:
                   ("Face shape flickers between frames, typical of per-frame generation." if status == "suspicious" else "Motion is temporally smooth."))
 
 
-def face_vs_head_motion(tr: Track) -> dict:
+def face_vs_head_motion(tr: Track, unstable: np.ndarray | None = None) -> dict:
     ff, fr = tr.flow_face, tr.flow_ring
     ok = np.isfinite(ff).all(1) & np.isfinite(fr).all(1)
+    if unstable is not None:
+        ok &= ~unstable  # optical flow across a cut is meaningless
     if ok.sum() < 20:
         return _check("face_motion", "Face moves with the head", None, "> 0.5", "n/a", "Not enough frames.")
     ff, fr = ff[ok], fr[ok]
@@ -149,13 +164,16 @@ def lighting(tr: Track, ed: dict | None = None) -> dict:
 
 
 def analyse(tr: Track, ed: dict | None = None) -> dict:
-    checks = [rigid_head(tr, ed["unstable"] if ed else None), blinks(tr), jitter(tr), face_vs_head_motion(tr), lighting(tr, ed)]
+    un = ed["unstable"] if ed else None
+    checks = [rigid_head(tr, un), blinks(tr), jitter(tr, un), face_vs_head_motion(tr, un), lighting(tr, ed)]
     sus = [c for c in checks if c["status"] == "suspicious"]
+    weight = sum(2 if c.get("strong") else 1 for c in sus)  # strong failures count double in the vote
     usable = [c for c in checks if c["status"] != "n/a"]
     return {
         "model": "PulseProof Physics (measured: rigid-body fit, blink dynamics, temporal smoothness, optical flow, lighting)",
         "checks": checks,
         "suspicious": len(sus),
+        "severity": weight,
         "usable": len(usable),
         "summary": "No face found, so nothing to measure." if not usable else (f"{len(sus)} of {len(usable)} measurable checks look physically wrong: " + ", ".join(c["label"].lower() for c in sus) + "."
                     if sus else f"All {len(usable)} measurable checks look physically normal."),

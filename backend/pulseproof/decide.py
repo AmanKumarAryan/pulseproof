@@ -13,6 +13,7 @@ from __future__ import annotations
 MODEL_SHARE = 0.6   # measurement vote's share of the final score
 THRESHOLD = 0.25
 REAL_SUPPORT_MIN = 0.4
+FAKE_SUPPORT_MIN = 0.7  # e.g. 3+ failed physics checks (0.75), pixel artifacts (0.7), AI marker (1.0)
 
 
 def _v(source: str, verdict: str, weight: float, reason: str) -> dict:
@@ -34,8 +35,10 @@ def measurement_votes(bio: dict, phys: dict, reasoner: dict, prov: dict, vis: di
         elif tmp.get("verdict") == "likely_real":
             votes.append(_v("Temporal straightness", "REAL", 0.4, f"path is straight ({tmp.get('curvature')}°)"))
     sus, usable = phys.get("suspicious", 0), phys.get("usable", 0)
-    if sus >= 2:
-        votes.append(_v("Measured physics", "FAKE", min(0.75, 0.25 * sus), f"{sus} of {usable} checks failed"))
+    sev = phys.get("severity", sus)  # a strong failure (e.g. skull warping in 2x the normal frames) counts as two
+    if sev >= 2:
+        votes.append(_v("Measured physics", "FAKE", min(0.75, 0.25 * sev),
+                        f"{sus} of {usable} checks failed" + (" (one strongly)" if sev > sus else "")))
     elif sus == 0 and usable >= 3:
         votes.append(_v("Measured physics", "REAL", 0.3, f"all {usable} checks normal"))
     q_ok = bio.get("quality", {}).get("ok")
@@ -70,12 +73,22 @@ def combine(model_votes: list[dict], agent_result: dict) -> dict:
     gated = verdict == "REAL" and real_support < REAL_SUPPORT_MIN
     if gated:
         verdict = "INCONCLUSIVE"
+    # The mirror rule: strong measured evidence of FAKE (several failed physics checks, high pixel-artifact score,
+    # an AI marker) can't be talked away by agents who find the video convincing. Agents can still move a REAL
+    # verdict, but they can't overrule measurements that clearly say FAKE.
+    fake_support = sum(v["weight"] for v in model_votes if v["verdict"] == "FAKE")
+    overruled = verdict != "FAKE" and fake_support >= FAKE_SUPPORT_MIN and ms <= -0.5
+    if overruled:
+        verdict = "FAKE"
+        final = min(final, -THRESHOLD)
     return {"verdict": verdict, "score": round(final, 3), "confidence": round(min(1.0, abs(final)) * 100),
             "p_ai": round((1 - max(-1.0, min(1.0, final))) / 2 * 100),
             "measurement": {"score": round(ms, 3), "share": share, "votes": model_votes,
                             "real_support": round(real_support, 2)},
-            "gated": gated,
-            "gate_reason": "No measurement positively supports REAL (only 'nothing found' signals), so it can't be called real." if gated else None,
+            "gated": gated or overruled,
+            "gate_reason": "No measurement positively supports REAL (only 'nothing found' signals), so it can't be called real." if gated
+            else "Measurements clearly say FAKE; the agents found it convincing, but impressions can't overrule measurements." if overruled else None,
+            "overruled": overruled,
             "panel": {"score": round(ag, 3), "share": round(1 - share, 2), "verdict": agent_result.get("verdict"),
                       "votes": agent_result.get("votes", [])}}
 

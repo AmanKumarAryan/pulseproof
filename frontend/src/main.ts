@@ -310,7 +310,7 @@ function setVerdict(cls: string, main: string, sub: string) {
 function renderVerdict(ev: Ev) {
   const label: Record<string, [string, string]> = { REAL: ["real", "Real person"], FAKE: ["fake", "Likely AI / deepfake"], INCONCLUSIVE: ["inconclusive", "Inconclusive"] };
   const [cls, main] = label[ev.verdict] ?? ["inconclusive", ev.verdict];
-  if (ev.gated) $("chat").insertAdjacentHTML("beforeend", `<div class="note stop"><b>Real-needs-proof gate:</b> ${esc(ev.gate_reason)}</div>`);
+  if (ev.gated) $("chat").insertAdjacentHTML("beforeend", `<div class="note stop"><b>${ev.overruled ? "Measurements overrule the panel:" : "Real-needs-proof gate:"}</b> ${esc(ev.gate_reason)}</div>`);
   setVerdict(cls, main, `Confidence ${ev.confidence}% · ${ev.rounds} round${ev.rounds === 1 ? "" : "s"} · ${fmtMs(ev.timings?.total ?? 0)} total`);
   const col = (v: string) => (v === "REAL" ? "var(--real)" : v === "FAKE" ? "var(--fake)" : "var(--unsure)");
   const m = ev.measurement ?? { votes: [], share: 0, score: 0 };
