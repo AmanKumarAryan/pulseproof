@@ -1,0 +1,32 @@
+[
+ {
+  "id": "dog",
+  "title": "AI dog-walk clip from X",
+  "truth": "AI",
+  "verdict": "FAKE"
+ },
+ {
+  "id": "handstand",
+  "title": "Handstand reel, labelled AI on Instagram",
+  "truth": "AI",
+  "verdict": "FAKE"
+ },
+ {
+  "id": "santa",
+  "title": "Edited Instagram reel (12 cuts)",
+  "truth": "Real",
+  "verdict": "REAL"
+ },
+ {
+  "id": "filmedit",
+  "title": "Film fan edit (17 cuts)",
+  "truth": "Real",
+  "verdict": "REAL"
+ },
+ {
+  "id": "interview",
+  "title": "Real interview",
+  "truth": "Real",
+  "verdict": "REAL"
+ }
+]

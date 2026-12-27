@@ -15,7 +15,7 @@ from pathlib import Path
 import modal
 
 ROOT = Path(__file__).resolve().parent.parent
-SCALEDOWN = 20 * 60  # keep the box warm 20 min after the last request
+SCALEDOWN = 5 * 60  # keep the box warm 5 min after the last request (keeps idle cost low)
 
 MODELS = [
     ("community_forensics_vit.onnx", "https://huggingface.co/buildborderless/CommunityForensics-DeepfakeDet-ViT/resolve/main/onnx/model.onnx",
