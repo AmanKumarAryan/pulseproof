@@ -2,7 +2,7 @@
 
 **Does this face have a heartbeat?** PulseProof detects AI-generated video of people from biology and physics. Six models examine the clip at the same time, then three AI agents debate the evidence and vote: **REAL**, **FAKE** or **INCONCLUSIVE**. Every measurement, every vote weight and every agent argument is shown, so the verdict can be audited.
 
-**Live demo:** https://amankumararyan--pulseproof-web.us-east.modal.run (analyser: [/app.html](https://amankumararyan--pulseproof-web.us-east.modal.run/app.html)). Hosted on Modal; the first visit after 20 idle minutes takes about 20 s to wake up.
+**Live demo:** https://amankumararyan--pulseproof-web.us-east.modal.run (analyser: `/app.html`). If that shows "workspace is disabled" (a hosting account issue on Modal's side), use the backup: **https://explosion-explained-per-mpeg.trycloudflare.com** (same app, served from the developer's machine through a Cloudflare tunnel). The first visit after a quiet period takes about 20 s to wake up.
 
 ![Landing page](docs/landing.jpg)
 
