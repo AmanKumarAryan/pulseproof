@@ -32,3 +32,5 @@ AGENT_TIMEOUT = float(env("AGENT_TIMEOUT", "25"))  # per model attempt; then the
 UPLOAD_DIR = Path(env("UPLOAD_DIR")) if env("UPLOAD_DIR") else ROOT / "backend" / "uploads"
 MAX_CONCURRENT_JOBS = max(1, int(env("MAX_CONCURRENT_JOBS", "1")))  # one job at a time finishes each one sooner on a laptop
 STATIC_DIR = env("STATIC_DIR")  # built frontend (frontend/dist); empty in dev, where Vite serves it
+MAX_PER_IP_HOUR = int(env("MAX_PER_IP_HOUR", "12"))
+MAX_PER_DAY = int(env("MAX_PER_DAY", "150"))

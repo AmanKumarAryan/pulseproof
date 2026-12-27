@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import time
+from collections import defaultdict, deque
 import hashlib
 import json
 import logging
@@ -10,7 +12,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from fastapi import FastAPI, Form, HTTPException, UploadFile
+from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -27,6 +29,30 @@ SCAN_CACHE: dict[str, dict] = {}
 # A hosted CPU box runs one analysis well; more at once just makes every job slow. Extra jobs wait their turn.
 RUN_SLOTS = asyncio.Semaphore(config.MAX_CONCURRENT_JOBS)
 
+# Abuse guard for a public, free-tier deployment: anyone can upload, and every analysis costs CPU time and
+# Gemini quota. Per-IP and per-day caps keep a script (or a crawler) from burning the hosting credits.
+_RECENT: dict[str, deque] = defaultdict(deque)
+_DAY = {"day": "", "count": 0}
+
+
+def _guard(request: Request) -> None:
+    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "?")).split(",")[0].strip()
+    now = time.time()
+    q = _RECENT[ip]
+    while q and now - q[0] > 3600:
+        q.popleft()
+    if len(q) >= config.MAX_PER_IP_HOUR:
+        raise HTTPException(429, f"Limit of {config.MAX_PER_IP_HOUR} analyses per hour reached. Please try again later.")
+    day = time.strftime("%Y-%m-%d", time.gmtime(now))
+    if _DAY["day"] != day:
+        _DAY.update(day=day, count=0)
+    if _DAY["count"] >= config.MAX_PER_DAY:
+        raise HTTPException(429, "The demo's daily analysis limit is reached. Please try again tomorrow.")
+    q.append(now)
+    _DAY["count"] += 1
+    if len(_RECENT) > 5000:
+        _RECENT.clear()
+
 
 def _warmup() -> None:
     """Load the ONNX models at startup so the first scan isn't slow."""
@@ -42,7 +68,7 @@ async def _warm():
 
 
 @app.post("/api/scan")
-async def scan(file: UploadFile, key: str = Form(""), platform: str = Form("web")):
+async def scan(request: Request, file: UploadFile, key: str = Form(""), platform: str = Form("web")):
     """
     Extension endpoint: a ~10 s clip recorded from the playing video. Runs the full website workflow
     (all models + agent debate) and returns one JSON verdict with the debate transcript.
@@ -50,6 +76,7 @@ async def scan(file: UploadFile, key: str = Form(""), platform: str = Form("web"
     key = key[:300]
     if key and key in SCAN_CACHE:
         return {**SCAN_CACHE[key], "cached": True}
+    _guard(request)
     config.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     job = uuid.uuid4().hex[:12]
     raw = config.UPLOAD_DIR / f"scan-{job}{Path(file.filename or '').suffix.lower() or '.webm'}"
@@ -140,7 +167,7 @@ async def _run_job(job: Job, path: Path) -> None:
 
 
 @app.post("/api/analyze")
-async def analyze(file: UploadFile):
+async def analyze(request: Request, file: UploadFile):
     ext = Path(file.filename or "").suffix.lower()
     if ext not in ALLOWED_EXT:
         raise HTTPException(400, f"Unsupported file type {ext or '(none)'}; upload a video ({', '.join(sorted(ALLOWED_EXT))})")
@@ -164,6 +191,11 @@ async def analyze(file: UploadFile):
     if cached and JOBS.get(cached) and JOBS[cached].finished and not any(e["type"] == "error" for e in JOBS[cached].events):
         path.unlink(missing_ok=True)
         return {"job_id": cached, "cached": True}
+    try:
+        _guard(request)  # cached replays are free; only new analyses count
+    except HTTPException:
+        path.unlink(missing_ok=True)
+        raise
     if len(JOBS) >= 200:  # keep memory bounded on a long-running server: drop the oldest finished jobs
         for old in [k for k, j in JOBS.items() if j.finished][:50]:
             BY_SHA.pop(JOBS[old].sha, None)
